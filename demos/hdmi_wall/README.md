@@ -44,7 +44,7 @@ showcase / stress 已默认启用线性解码、8 块额外缓冲、输出复用
 以下在板端执行，适用于本板已确认的 LightDM 显示环境。先结束同一卡上的现有实验；单卡启动器管理的运行使用下方停止命令，多卡入口使用其自己的停止命令。辅助模型须存在于 `data/models/score_gate/score_gate_reducemax_f32.bmodel`。
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo bash demos/hdmi_wall/run.sh --stop
 
 sudo env DISPLAY=:0 \
@@ -53,7 +53,7 @@ sudo env DISPLAY=:0 \
   PLAYER_LIB_PATH=/usr/lib/aarch64-linux-gnu \
   bash demos/hdmi_wall/run.sh \
   --device 0 --streams 32 --model s --duration 300 \
-  --input /userdata/1684X-EP-demo/data/inputs/hdmi_wall_demo_loop_2400s.mp4 \
+  --input /userdata/bm1684x-ep-demos/data/inputs/hdmi_wall_demo_loop_2400s.mp4 \
   --policy latest --infer-fps 0 --max-frame-age-ms 250 \
   --decoder linear --decoder-buffers 8 --retrieve-every 1 \
   --wall-fps 0 --score-gate on --output-buffer reuse \
@@ -64,7 +64,7 @@ sudo env DISPLAY=:0 \
 只检查调用计划时，在启动命令末尾加 `--dry-run`。实际设备编号需先核对；`--preview-fps 3` 是每路预览上限，不是推理限速，也不代表启用了异步预览。停止本次单卡运行：
 
 ```bash
-sudo bash /userdata/1684X-EP-demo/demos/hdmi_wall/run.sh --stop
+sudo bash /userdata/bm1684x-ep-demos/demos/hdmi_wall/run.sh --stop
 ```
 
 此命令使用现有启动器及默认构建，启动器预热为 3 秒。显式指定本板已有的 2400 秒素材，其他设备先按长素材说明准备并核对路径。2026-09-28 实测默认 24.73 秒短片循环时出现 EOF 重开日志，多路源滞后达数秒，超过 250 ms 门槛后持续丢帧并显示 STALE。不要省略长素材参数；长素材规避本次 300 秒运行中的 EOF 重开，不等于已经修复循环追赶机制，也不保证任意负载下不再落后。
@@ -91,10 +91,10 @@ sudo bash /userdata/1684X-EP-demo/demos/hdmi_wall/run.sh --stop
 
 ## 首次运行
 
-先按 [环境准备](../../docs/setup.md)通过 ADB 或 SSH 进入设备，确认 SDK、构建工具和图形桌面。以下在板端仓库根目录执行，本板仓库位于 `/userdata/1684X-EP-demo`：
+先按 [环境准备](../../docs/setup.md)通过 ADB 或 SSH 进入设备，确认 SDK、构建工具和图形桌面。以下在板端仓库根目录执行，以下示例目录为 `/userdata/bm1684x-ep-demos`：
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 bash scripts/prepare.sh
 bash demos/hdmi_wall/build.sh
 ```

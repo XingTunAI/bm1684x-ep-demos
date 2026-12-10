@@ -2,6 +2,8 @@
 
 本仓库演示如何在 RK3588 Linux 主机上通过 PCIe 调用 BM1684X。可从单个 SDK 接口开始，也可以运行目标检测和多卡视频墙，通过 HDMI 或局域网浏览器查看结果。
 
+[BM1684X PCIe EP 使用指南](docs/bm1684x-pcie-ep-guide.md) · [使用指南 PDF](docs/bm1684x-pcie-ep-guide.pdf) · [算能平台入门](docs/sophon-basics.md)
+
 [环境准备](docs/setup.md) · [模型与素材](data/README.md) · [文档导航](docs/README.md) · [性能说明](docs/performance-overview.md)
 
 ## 第一次拿到设备
@@ -16,7 +18,7 @@ RK3588 负责运行业务程序，BM1684X 负责视频解码、图像处理和�
 | 电脑或手机上的双卡视频墙 | [网页启动命令和板端依赖](demos/hdmi_wall/README.md#无显示器运行) | 在浏览器切换卡页，两张卡各自的画面持续更新 |
 | 增加路数后每卡能跑多快 | [多设备运行](demos/hdmi_wall/docs/multi-device.md) · [指标说明](docs/performance-overview.md) | 在同一模型和输入下，对照每卡总吞吐和每路检测速度 |
 
-已有 BM1684X SoC 算法、准备修改自己的工程时，再使用独立的 [1684x-soc-to-pcie 迁移指南](https://github.com/XingTunAI/1684x-soc-to-pcie)。其中的 100 帧对照样例用于检查迁移前后的检测结果。
+已有 BM1684X SoC 算法、准备修改自己的工程时，再使用独立的 [bm1684x-soc-to-pcie 迁移指南](https://github.com/XingTunAI/bm1684x-soc-to-pcie)。其中的 100 帧对照样例用于检查迁移前后的检测结果。
 
 ## 运行 Demo
 
@@ -63,7 +65,7 @@ showcase 默认采用线性解码输出、8 块额外缓冲、官方 1080p24 素
 ## 目录
 
 ```text
-1684X-EP-demo/
+bm1684x-ep-demos/
 ├── README.md                         项目入口与运行示例
 ├── examples/                         六个独立 C++ 调用示例、编译入口与移植说明
 ├── demos/                            Demo 入口与源码

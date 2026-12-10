@@ -11,7 +11,7 @@
 在解包或备份后的驱动源码目录执行，PATCH 指向本仓库补丁的绝对路径。
 
 ```bash
-PATCH=/path/to/1684X-EP-demo/patches/bmsophon/0001-thermal-null-vfs.patch
+PATCH=/path/to/bm1684x-ep-demos/patches/bmsophon/0001-thermal-null-vfs.patch
 git apply --check "$PATCH"
 git apply "$PATCH"
 ```

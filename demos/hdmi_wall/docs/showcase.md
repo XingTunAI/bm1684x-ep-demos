@@ -44,13 +44,13 @@ bash demos/hdmi_wall/showcase.sh --devices auto --mode stress --duration 7200
 本次失败运行复用已准备的 600 秒官方 1080p24 素材，读到末尾后循环，因此直接使用 `multi_run.py`。它不生成更长的视频，也不改变素材帧率。下列命令显式给出本轮配置，适用于已安装更新后代码的正式仓库；请先确认没有其他任务占用设备。本轮实际使用的隔离代码目录是 `/userdata/defaults-check-20260929`，现场复核时将 `cd` 和 `--root` 一起替换成该路径。无需为了查看当前测试再次执行启动命令。
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo env DISPLAY=:0 \
   XAUTHORITY=/var/run/lightdm/root/:0 \
   SDL_VIDEODRIVER=x11 \
   PLAYER_LIB_PATH=/usr/lib/aarch64-linux-gnu \
   python3 demos/hdmi_wall/multi_run.py \
-  --root /userdata/1684X-EP-demo \
+  --root /userdata/bm1684x-ep-demos \
   --devices 0,1,2 --streams 32 --duration 7200 --local-eof loop \
   --input data/inputs/hdmi_wall_demo_loop_600s.mp4 \
   --model s --score-gate on --gate-merge-budget-kib 64 \
@@ -117,7 +117,7 @@ python3 tools/diagnostics/diagnose.py report \
   data/results/hdmi-wall-multi/RUN_ID
 
 # 如需提前结束，使用本次代码根目录；提前结束不算两小时完成。
-python3 demos/hdmi_wall/multi_run.py --root /userdata/1684X-EP-demo --stop
+python3 demos/hdmi_wall/multi_run.py --root /userdata/bm1684x-ep-demos --stop
 ```
 
 本轮隔离目录对应的停止命令为 `python3 /userdata/defaults-check-20260929/demos/hdmi_wall/multi_run.py --root /userdata/defaults-check-20260929 --stop`。测试期间不要按 R 改变结果回传状态；需要换配置时先停止，保留原记录，以新运行目录重新计时。两小时后检查逐路错误、最长无结果间隔、年龄淘汰、覆盖等待帧和正式 TPU；3 FPS 预览是吞吐取向配置，不作为流畅视频验收。
@@ -130,12 +130,12 @@ python3 demos/hdmi_wall/multi_run.py --root /userdata/1684X-EP-demo --stop
 
 先完成[环境与资源准备](../../../docs/setup.md)并编译 `demos/hdmi_wall/build.sh`。本入口固定使用 **YOLOv8s INT8 batch 1、score gate on、latest、infer FPS 0、送检最大年龄 250 ms、image auto、本地解码预取 prime on、summary 记录**。辅助 score-gate bmodel 必须已准备在 `data/models/score_gate/score_gate_reducemax_f32.bmodel`；它不随 Git 分发。`infer-fps 0` 取消检测限速，`latest` 仍会主动丢弃被新帧覆盖或送检前过期的帧，不保证每路达到输入帧率，也不保证 TPU 每次采样都为 100%。
 
-以下在板端 `/userdata/1684X-EP-demo` 执行，适用于已确认 Xorg 为 `:0`、LightDM 认证为 `/var/run/lightdm/root/:0` 的系统。其他会话先按 [ADB / SSH 显示说明](display.md)选择正确认证；ADB root 可省略 `sudo`。
+以下在板端 `/userdata/bm1684x-ep-demos` 执行，适用于已确认 Xorg 为 `:0`、LightDM 认证为 `/var/run/lightdm/root/:0` 的系统。其他会话先按 [ADB / SSH 显示说明](display.md)选择正确认证；ADB root 可省略 `sudo`。
 
 双卡各 32 路使用以下低回传配置。先查看实际设备、PCIe 链路、各卡路数与完整命令：
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo env DISPLAY=:0 \
   XAUTHORITY=/var/run/lightdm/root/:0 \
   SDL_VIDEODRIVER=x11 \
@@ -147,7 +147,7 @@ sudo env DISPLAY=:0 \
 正式启动双卡各 32 路低回传展示（默认 20 分钟）：
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo env DISPLAY=:0 \
   XAUTHORITY=/var/run/lightdm/root/:0 \
   SDL_VIDEODRIVER=x11 \
@@ -173,7 +173,7 @@ HDMI 顶部各卡按钮显示实际链路和配置路数，例如 `DEVICE 0` / `
 点击顶部按钮、按数字 `1`–`4` 或左右键切页；数字对应页面顺序。按 `Esc`、关闭窗口或在启动终端按 `Ctrl+C`，会先停止各卡工作进程并写出汇总，再结束显示程序。也可在另一终端以相同权限停止：
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo bash demos/hdmi_wall/showcase.sh --stop
 ```
 
@@ -196,7 +196,7 @@ sudo bash demos/hdmi_wall/showcase.sh --stop
 从每卡 32 路的 `stress` 切到每卡 8 路的 `showcase` 时，先停止，等停止命令返回后再启动：
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo bash demos/hdmi_wall/showcase.sh --stop
 sudo env DISPLAY=:0 \
   XAUTHORITY=/var/run/lightdm/root/:0 \
@@ -228,7 +228,7 @@ sudo env DISPLAY=:0 \
 使用该配置的完整命令为：
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo env DISPLAY=:0 \
   XAUTHORITY=/var/run/lightdm/root/:0 \
   SDL_VIDEODRIVER=x11 \

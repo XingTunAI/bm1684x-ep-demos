@@ -29,7 +29,7 @@
 先完成 [SDK 与资源准备](../../../docs/setup.md)，并重新构建包含观察功能的程序：
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 bash demos/hdmi_wall/build.sh
 ```
 

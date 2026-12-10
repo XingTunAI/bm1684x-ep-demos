@@ -3,7 +3,7 @@
 [仓库首页](../../../README.md) / [HDMI 文档导航](../README.md#文档导航) / [实测索引](results.md)
 
 
-电脑端的 `adb shell`、`ssh` 连接步骤见[进入设备](../../../docs/setup.md#从电脑进入设备)。下面的命令均在进入设备后的 Linux 终端执行，示例仓库位于 `/userdata/1684X-EP-demo`，且已完成资源准备和编译。
+电脑端的 `adb shell`、`ssh` 连接步骤见[进入设备](../../../docs/setup.md#从电脑进入设备)。下面的命令均在进入设备后的 Linux 终端执行，示例仓库位于 `/userdata/bm1684x-ep-demos`，且已完成资源准备和编译。
 
 连接方式和显示目标是两回事。启动器优先继承当前终端的 `DISPLAY`；SSH 的 `localhost:10.0`、`localhost:11.0` 等地址会把窗口送到电脑端的 X11 转发服务。板子本地 X11 桌面常为 `:0`，还必须配套使用该桌面的认证文件。仅修改 `DISPLAY` 不能解决认证不匹配。
 
@@ -24,7 +24,7 @@ ps -eo user,args | grep '[X]org'
 **从 ADB 进入，且 `id` 显示当前为 root：**
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 env DISPLAY=:0 \
   XAUTHORITY=/var/run/lightdm/root/:0 \
   SDL_VIDEODRIVER=x11 \
@@ -38,7 +38,7 @@ env DISPLAY=:0 \
 **从 SSH 以 linaro 等普通用户进入：** 使用 `sudo env`，以有权读取上述 root 认证文件的身份启动，并显式传入显示设置。
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo env DISPLAY=:0 \
   XAUTHORITY=/var/run/lightdm/root/:0 \
   SDL_VIDEODRIVER=x11 \

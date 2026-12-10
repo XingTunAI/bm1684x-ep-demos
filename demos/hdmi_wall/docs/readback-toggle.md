@@ -22,7 +22,7 @@ OFF 推理输入来自这些通道的真实解码帧，沿用 `latest` 和送检
 现有 `showcase.sh --mode showcase` / `--mode stress` 和 `multi_run.sh` 都有此按钮。注意 stress 的旧默认仍是 Gen2 ×1 20 路、Gen3 ×2 32 路。要两张卡都 32 路，并减少 ON 时的预览回传，可使用提供的 profile：
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo env DISPLAY=:0 \
   XAUTHORITY=/var/run/lightdm/root/:0 \
   SDL_VIDEODRIVER=x11 \

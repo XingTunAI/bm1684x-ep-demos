@@ -20,10 +20,10 @@
 
 ## 双设备运行
 
-先用每卡 1 路确认两个页面都能出画面。下例在板端 `/userdata/1684X-EP-demo` 执行，适用于已确认 Xorg 使用 `:0` 和 `/var/run/lightdm/root/:0` 的 LightDM 系统；SSH 普通用户使用 `sudo env`，ADB root 可去掉 `sudo`。
+先用每卡 1 路确认两个页面都能出画面。下例在板端 `/userdata/bm1684x-ep-demos` 执行，适用于已确认 Xorg 使用 `:0` 和 `/var/run/lightdm/root/:0` 的 LightDM 系统；SSH 普通用户使用 `sudo env`，ADB root 可去掉 `sudo`。
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo env DISPLAY=:0 \
   XAUTHORITY=/var/run/lightdm/root/:0 \
   SDL_VIDEODRIVER=x11 \
@@ -43,7 +43,7 @@ sudo env DISPLAY=:0 \
 下面保留早期 32 路显示验证的 `--policy all` 复现命令，不做应用层抽帧或送检超龄淘汰。它可以保持全部通道有检测画面，但会累积源时间延迟；原因与对照数据见 [32 路抽帧限制说明](archive/32-channel-realtime.md)。下面采用已验证的 YOLOv8n 和 score gate，需先准备对应模型：
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo env DISPLAY=:0 \
   XAUTHORITY=/var/run/lightdm/root/:0 \
   SDL_VIDEODRIVER=x11 \
@@ -77,7 +77,7 @@ bash demos/hdmi_wall/multi_run.sh \
 也可以从另一个板端终端停止，保持与启动时一致的权限：
 
 ```bash
-cd /userdata/1684X-EP-demo
+cd /userdata/bm1684x-ep-demos
 sudo bash demos/hdmi_wall/multi_run.sh --stop
 ```
 

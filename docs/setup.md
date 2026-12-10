@@ -50,7 +50,7 @@ id
 
 ## 取得仓库
 
-本次板子使用 `/userdata/1684X-EP-demo`，把仓库、编译产物和下载资源放在较大的 `/userdata` 分区。以下命令都在**板端 Linux shell** 执行。先确认可用空间和当前用户的目录权限：
+已有样机使用 `/userdata/1684X-EP-demo`，把仓库、编译产物和下载资源放在较大的 `/userdata` 分区。以下命令都在**板端 Linux shell** 执行。先确认可用空间和当前用户的目录权限：
 
 ```bash
 df -h /userdata
@@ -70,11 +70,11 @@ test -w . && echo '仓库目录可写' || echo '当前用户不能写入仓库�
 
 ```bash
 cd /userdata
-git clone https://github.com/XingTunAI/1684X-EP-demo.git
-cd 1684X-EP-demo
+git clone https://github.com/XingTunAI/bm1684x-ep-demos.git
+cd bm1684x-ep-demos
 ```
 
-后续命令均在仓库根目录执行。仓库也支持其他可写路径，无需复制到固定位置。Git 取得本项目源码、文档和 `data/sdk/sophon-debs-0.5.1_LTS/` 中的 7 个 SDK 包；官方依赖源码、模型和测试视频需要按下文分别准备。刷写 rootfs 后也应重新检查系统内的驱动、SDK 和构建工具，即使 `/userdata` 中的文件仍在。
+新克隆的目录为 /userdata/bm1684x-ep-demos。已有样机可沿用原目录；复制后文命令时，将示例路径替换为实际部署路径。后续命令均在仓库根目录执行。仓库也支持其他可写路径，无需复制到固定位置。Git 取得本项目源码、文档和 `data/sdk/sophon-debs-0.5.1_LTS/` 中的 7 个 SDK 包；官方依赖源码、模型和测试视频需要按下文分别准备。刷写 rootfs 后也应重新检查系统内的驱动、SDK 和构建工具，即使 `/userdata` 中的文件仍在。
 
 ## 更新已有仓库
 

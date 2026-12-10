@@ -67,7 +67,7 @@ showcase 与 stress 均默认线性输出、8 块额外缓冲、输出缓冲复�
 | `--fifo-timeout 90` | 等待预览管道启动的最大秒数，正整数；不是运行时长。 |
 | `--telemetry-interval 5` | 仅多卡入口：每卡 TPU 采样间隔，秒；默认 0 关闭，启用后显示 TPU 并保存采样。 |
 | `--device-config PATH` | 仅多卡入口：逐卡覆盖路数、合并预算、preview_fps、output_buffer 的 JSON，格式见 [每卡配置](showcase.md#每卡独立配置)。 |
-| `--root /userdata/1684X-EP-demo` | 板端仓库根目录；Linux 通常自动定位，Windows 只做计划预览时需指定 Linux 路径。 |
+| `--root /userdata/bm1684x-ep-demos` | 板端仓库根目录；Linux 通常自动定位，Windows 只做计划预览时需指定 Linux 路径。 |
 | `--dry-run` | 打印计划，不启动任务。普通入口不因此确认设备或所需文件实际可用。 |
 | `--stop` | 停止对应运行管理器记录的任务；使用与启动一致的权限。 |
 | `--list-streams` | 仅 run.sh：查看支持的路数。 |
