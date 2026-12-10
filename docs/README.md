@@ -2,11 +2,15 @@
 
 [仓库首页](../README.md) · [历史调查与验证](archive/README.md)
 
+后续开发与板测按[EP 优化与 Demo 补全计划](ep-optimization-plan.md)查看优先级、依赖和验收方法。
+
 ## 准备与运行
 
 | 目的 | 文档 |
 |---|---|
 | 连接设备、准备 SDK 与构建环境 | [环境准备](setup.md) |
+| 在自己的 C++ 程序中选卡、传输数据、编解码或推理 | [基础调用与移植示例](../examples/README.md) |
+| 没有显示器，通过浏览器看多卡检测结果 | [网络视频墙](../demos/hdmi_wall/README.md#无显示器运行) |
 | 下载模型与素材、查找输出位置 | [数据与资源](../data/README.md) |
 | 选择路数、看实际画面与流畅度 | [4 / 8 / 16 / 24 / 32 路效果](../demos/hdmi_wall/docs/layouts.md) |
 | 运行多卡视频墙与当前优化配置 | [HDMI 入口](../demos/hdmi_wall/README.md)、[线性解码与素材](../demos/hdmi_wall/docs/linear-materials.md) |

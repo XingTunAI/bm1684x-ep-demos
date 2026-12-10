@@ -245,6 +245,8 @@ Windows 编辑的 Shell 脚本应使用 LF 换行后再在 Linux 执行。默认
 
 ## 选择入口
 
+首次开发建议先编译[基础调用示例](../examples/README.md)，通过选卡与内存回读检查 SDK，再按业务选择下面的综合示例。
+
 - [解码](../demos/decode/README.md)：Python 入口，无需 C++ 构建。
 - [YOLOv8](../demos/yolov8/README.md)：检测记录与可选编码。
 - [HDMI 视频墙](../demos/hdmi_wall/README.md)：实时拼屏与同帧检测框。
