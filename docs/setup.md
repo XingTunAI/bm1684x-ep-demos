@@ -96,7 +96,7 @@ bash demos/hdmi_wall/build.sh
 
 本仓库在 `data/sdk/sophon-debs-0.5.1_LTS/` 中提供下列 SDK 安装包。使用前确认适用于当前主机、内核及硬件；其他版本通过所用模组或 SDK 对应的算能技术支持渠道取得。已安装匹配 SDK 的系统可直接进入下方检查。
 
-本仓库的 [install_sdk.sh](../scripts/install_sdk.sh) 仅适用于以下固定包名组合，不是空白系统的通用一键安装程序：
+安装前，用 `uname -r` 查看当前内核，并从交付资料确认机型和固件版本。以设备厂商为该固件提供的驱动、运行库和开发包清单为准。只有清单与下列包匹配时才使用仓库的 [install_sdk.sh](../scripts/install_sdk.sh)；其他固件按厂商提供的安装方式部署。
 
 ```text
 sophon-driver_0.5.1-LTS-rk3588fix3_arm64.deb

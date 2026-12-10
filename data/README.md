@@ -174,6 +174,6 @@ HDMI 回传开关另保存 `readback-control.json`、`readback-events.jsonl`；�
 
 ## sdk
 
-放置与主机、内核和 SDK 版本匹配的安装包。`scripts/install_sdk.sh data/sdk` 只适用于脚本列出的包名组合，运行前按[环境说明](../docs/setup.md)检查。
+按设备厂商为本机型和固件提供的配套清单放置安装包，并核对当前内核版本。`scripts/install_sdk.sh data/sdk` 只适用于脚本列出的包名组合，运行前按[环境说明](../docs/setup.md)检查。
 
 文件迁移或备份时可以记录 SHA256，确认模型和输入未改变；哈希清单也保存在本地数据目录。

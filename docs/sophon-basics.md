@@ -29,6 +29,8 @@ BM1684X 执行分配给它的任务，可承担视频解码、图像处理和模
 | 算能 OpenCV / FFmpeg | 读取视频并使用算能硬件解码。样例使用扩展接口，构建时要链接配套版本。 |
 | TPU-MLIR | 在模型准备阶段使用的编译工具。运行已有兼容 .bmodel 的主机无需为此安装编译工具链。 |
 
+选用驱动、运行库和开发包时，先确认机型和固件版本，再对照设备厂商为该固件提供的 SDK 清单。
+
 算能开源代码：[libsophon 驱动与运行库](https://github.com/sophgo/libsophon) · [sophon-demo 算法样例](https://github.com/sophgo/sophon-demo) · [TPU-MLIR 模型编译器](https://github.com/sophgo/tpu-mlir)。
 
 [模型转换参考    算能 TPU-MLIR 官方 ONNX 编译示例（按安装版本核对参数）](https://doc.sophgo.com/sdk-docs/v24.04.01/docs_latest_release/docs/tpu-mlir/quick_start/html/03_onnx.html)
