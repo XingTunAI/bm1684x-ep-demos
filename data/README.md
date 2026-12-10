@@ -60,6 +60,28 @@ third_party/sophon-demo/sample/<sample>/
 
 ## 下载中断与完整性检查
 
+**先定位写入错误。** 若日志已显示候选服务器速度和远端文件大小，随后报 `cannot write meta file BM1684X.tar.gz.dfss.meta`，先查板端 `models/`。若报错文件为 `coco.names.dfss.meta` 或视频的元数据文件，查 `datasets/`。若所有服务器均在读到文件信息之前超时，再检查板端到日志所示地址、端口的出站连接，或在另一台能联网的机器下载后复制回板端。
+
+在 EP 仓库根目录执行。若使用 YOLO26，把 SAMPLE 的最后一级改为 YOLO26；若单独克隆了 sophon-demo，把 SAMPLE 改为该副本中样例的绝对路径。
+
+```bash
+SAMPLE="$PWD/third_party/sophon-demo/sample/YOLOv8_plus_det"
+DIR="$SAMPLE/models"       # 类别表、视频使用 "$SAMPLE/datasets"
+id
+ls -ld "$SAMPLE" "$DIR"
+(
+  cd "$SAMPLE" || exit 1
+  if [ -d "$DIR" ]; then cd "$DIR" || exit 1; fi
+  pwd
+  df -h .
+  df -i .
+  findmnt -T . -o TARGET,OPTIONS
+  probe=$(mktemp .dfss-write-test.XXXXXX) && rm -- "$probe"
+)
+```
+
+`mktemp` 报 Permission denied 时，根据上面显示的当前目录检查属主和权限。若能创建测试文件，但原错误依旧，检查残留的 .dfss.meta 文件是否可写。已有共享部署请由管理员按需配置权限。新部署可将 EP 仓库克隆到用户主目录；需要使用 /userdata 时，可请管理员先建一个该用户专用的可写目录，再用普通用户克隆和下载。空间、inode 或只读挂载问题应在实际目标分区处理。
+
 官方脚本按 `datasets/`、`models/BM1684X/` 是否存在决定跳过，因此“目录存在”或再次运行脚本成功，不保证内容完整。先检查所需视频、类别、模型均存在且非空，再检查视频元数据、图像能否打开、模型能否被对应 SDK 加载。若发布方提供校验值，应比对校验值。
 
 目录尚未创建时，可以重新运行对应官方下载命令；目录已存在但文件缺失或损坏时，按下面的方法修复。
