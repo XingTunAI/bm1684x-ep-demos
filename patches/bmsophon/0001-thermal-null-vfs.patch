@@ -1,0 +1,26 @@
+--- a/bm_attr.c
++++ b/bm_attr.c
+@@ -420,7 +420,10 @@
+ 					&& cur_tpu_clk == (bmdi->boot_info.tpu_min_clk)) {
+ 			pr_info("bm-sohpon %d, bmdrv_thermal_update_status cur_tpu_clk=%d cur_tmp = %d, \
+ 				avg tmp = %d, change to mid\n", bmdi->dev_index, cur_tpu_clk, cur_tmp, avg_tmp);
+-			target = p_data->freq_volt_pair[p_data->vf_relbl_level].freq;
++			/* Keep thermal throttling active when the board has no VFS table. */
++			target = bmdi->boot_info.tpu_min_clk;
++			if (p_data)
++				target = p_data->freq_volt_pair[p_data->vf_relbl_level].freq;
+ #ifndef SOC_MODE
+ 			bmdrv_get_tpu_target_freq(bmdi, FREQ_CALLER_TEMP, &target);
+ #endif
+@@ -431,7 +434,10 @@
+ 				&& cur_tpu_clk == (bmdi->boot_info.tpu_max_clk)) {
+ 			pr_info("bm-sophon %d, bmdrv_thermal_update_status cur_tpu_clk=%d cur_tmp = %d, \
+ 				avg tmp = %d, change to mid\n", bmdi->dev_index, cur_tpu_clk, cur_tmp, avg_tmp);
+-			target = p_data->freq_volt_pair[p_data->vf_relbl_level].freq;
++			/* Keep thermal throttling active when the board has no VFS table. */
++			target = bmdi->boot_info.tpu_min_clk;
++			if (p_data)
++				target = p_data->freq_volt_pair[p_data->vf_relbl_level].freq;
+ #ifndef SOC_MODE
+ 			bmdrv_get_tpu_target_freq(bmdi, FREQ_CALLER_TEMP, &target);
+ #endif

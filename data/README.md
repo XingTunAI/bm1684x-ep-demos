@@ -1,15 +1,15 @@
-# 本地数据目录
+# 数据与 SDK 目录
 
 [仓库首页](../README.md) / [文档索引](../docs/README.md)
 
-`data/` 集中存放自行准备的数据和程序输出。除本说明外，其中视频、模型、SDK 包、日志和设备配置均保留在本地，不随源码发布。
+`data/` 集中存放 SDK 包、自行准备的数据和程序输出。`sdk/sophon-debs-0.5.1_LTS/` 中的 7 个 deb 包纳入 Git 跟踪，包清单与驱动修复状态见[补丁说明](../patches/bmsophon/README.md)。视频、模型和运行日志保留在本地。
 
 ```text
 data/
   inputs/          自有视频、图像和实时输入清单
   models/          自有 bmodel、类别名称及辅助模型
   results/         各 demo 与诊断工具的运行输出
-  sdk/             与主机匹配的本地 SDK 安装包
+  sdk/             已跟踪的 0.5.1 LTS SDK 安装包
   README.md
 ```
 

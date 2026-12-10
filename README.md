@@ -48,6 +48,37 @@ showcase 默认采用线性解码输出、8 块额外缓冲、官方 1080p24 素
 
 ## 目录
 
-`demos/` 保存运行入口与源码，`tools/diagnostics/` 保存诊断工具，`scripts/` 准备资源，`docs/` 保存共享说明与调查报告。模型、视频、SDK 和完整日志放在本地 `data/`，不随 Git 分发。历史实验和复算工具通过文档索引查阅。
+```text
+1684X-EP-demo/
+├── README.md                         项目入口与运行示例
+├── demos/                            Demo 入口与源码
+│   ├── common/                       共用解码与设备处理
+│   ├── decode/                       硬件解码 Demo
+│   ├── hdmi_wall/                    多路视频墙与压力测试
+│   │   ├── detector/                 检测实现
+│   │   ├── docs/                     配置、测试结果与历史记录
+│   │   ├── images/                   展示截图
+│   │   └── tests/                    功能测试
+│   ├── yolov8/                       YOLOv8 检测入口
+│   └── yolo26/                       YOLO26 检测入口
+├── data/
+│   ├── README.md                     资源准备说明
+│   ├── sdk/sophon-debs-0.5.1_LTS/     7 个 SDK deb 包，Git 跟踪
+│   ├── inputs/                       视频与图像，仅本地
+│   ├── models/                       模型与辅助模型，仅本地
+│   └── results/                      运行日志与完整证据，仅本地
+├── patches/bmsophon/                 温控空指针补丁与应用说明
+├── scripts/                          SDK 安装、模型及素材准备
+├── tools/diagnostics/                性能诊断与复算工具
+├── docs/                             环境、指标、性能与根因说明
+│   └── archive/                      历史调查报告
+├── third_party/sophon-demo/          官方参考依赖，仅本地
+├── local/                            本地实验与工作记录，Git 忽略
+├── .tools/                           本地辅助工具，Git 忽略
+├── .gitignore                        跟踪与忽略规则
+└── .gitattributes                    文本与补丁换行规则
+```
+
+SDK 包清单和温控修复状态见[驱动补丁说明](patches/bmsophon/README.md)。当前跟踪的驱动包为 `rk3588fix3`，包含温控空指针修复；板端安装与高温复测待完成。历史实验和复算工具通过[文档导航](docs/README.md)查阅。
 
 官方参考：[SOPHON 示例](https://github.com/sophgo/sophon-demo) · [开发资料](https://developer.sophgo.com/site/index/material/all/all.html)

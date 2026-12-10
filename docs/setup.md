@@ -74,7 +74,7 @@ git clone https://github.com/XingTunAI/1684X-EP-demo.git
 cd 1684X-EP-demo
 ```
 
-后续命令均在仓库根目录执行。仓库也支持其他可写路径，无需复制到固定位置。Git 仅取得本项目源码和文档；SDK 安装包、官方依赖源码、模型和测试视频不会随本仓库的 `git clone` 下载，需要按下文分别准备。刷写 rootfs 后也应重新检查系统内的驱动、SDK 和构建工具，即使 `/userdata` 中的文件仍在。
+后续命令均在仓库根目录执行。仓库也支持其他可写路径，无需复制到固定位置。Git 取得本项目源码、文档和 `data/sdk/sophon-debs-0.5.1_LTS/` 中的 7 个 SDK 包；官方依赖源码、模型和测试视频需要按下文分别准备。刷写 rootfs 后也应重新检查系统内的驱动、SDK 和构建工具，即使 `/userdata` 中的文件仍在。
 
 ## 更新已有仓库
 
@@ -94,12 +94,12 @@ bash demos/hdmi_wall/build.sh
 
 需要 CMake 3.13+、C++11 编译器、Make、pkg-config、Git 和 Python 3.9+。视频墙另需 Linux 图形桌面与系统 ffplay。
 
-SDK 安装包不包含在本仓库中，需通过所用模组或 SDK 对应的算能技术支持渠道取得，并确认适用于当前主机、内核及硬件。已安装匹配 SDK 的系统可直接进入下方检查。
+本仓库在 `data/sdk/sophon-debs-0.5.1_LTS/` 中提供下列 SDK 安装包。使用前确认适用于当前主机、内核及硬件；其他版本通过所用模组或 SDK 对应的算能技术支持渠道取得。已安装匹配 SDK 的系统可直接进入下方检查。
 
 本仓库的 [install_sdk.sh](../scripts/install_sdk.sh) 仅适用于以下固定包名组合，不是空白系统的通用一键安装程序：
 
 ```text
-sophon-driver_0.5.1-LTS-rk3588fix2_arm64.deb
+sophon-driver_0.5.1-LTS-rk3588fix3_arm64.deb
 sophon-libsophon_0.5.1-LTS_arm64.deb
 sophon-libsophon-dev_0.5.1-LTS_arm64.deb
 sophon-mw-sophon-ffmpeg_0.14.0_arm64.deb
@@ -108,13 +108,15 @@ sophon-mw-sophon-opencv_0.14.0_arm64.deb
 sophon-mw-sophon-opencv-dev_0.14.0_arm64.deb
 ```
 
-确认这组版本和硬件补丁与系统相符后，将文件放在 `data/sdk/` 中执行：
+确认这组版本和硬件补丁与系统相符后，使用仓库内的包目录执行：
 
 ```bash
-bash scripts/install_sdk.sh data/sdk
+bash scripts/install_sdk.sh data/sdk/sophon-debs-0.5.1_LTS
 ```
 
 `sophon-libsophon-dev` 提供构建所需的头文件和 `libsophon-config.cmake`，仅安装运行库不能在干净 rootfs 上编译 Demo。其他版本按对应 SDK 的官方安装流程操作。安装完成后按驱动要求重启，再进行检查。
+
+温控空指针修复及本地 deb 清单见 [驱动补丁说明](../patches/bmsophon/README.md)。当前 `rk3588fix3` 包已包含该补丁，安装时由 DKMS 为目标内核构建驱动。
 
 ## 开始前检查
 

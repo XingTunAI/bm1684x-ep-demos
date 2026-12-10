@@ -30,11 +30,15 @@ build/
 datasets/
 models/
 
-# Local input media, models, generated output, and SDK packages.
+# Local input media, models, and generated output.
 /data/inputs/
 /data/models/
 /data/results/
-/data/sdk/
+# Track the supported SDK deb set; keep other SDK artifacts local.
+/data/sdk/*
+!/data/sdk/sophon-debs-0.5.1_LTS/
+/data/sdk/sophon-debs-0.5.1_LTS/*
+!/data/sdk/sophon-debs-0.5.1_LTS/*.deb
 
 # OS/editor
 .DS_Store
