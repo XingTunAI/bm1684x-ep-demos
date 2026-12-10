@@ -62,7 +62,7 @@ VIDEO=data/inputs/street/highway_1080p25_h264_8mbps.mp4
 ls -lh "$VIDEO" demos/hdmi_wall/build/hdmi_wall.pcie
 ```
 
-首次部署的设备从 [XingTunAI/bm1684x-ep-demos](https://github.com/XingTunAI/bm1684x-ep-demos) 获取源码。安装匹配的 SDK 后，执行以下步骤；已有部署可跳过。这里选用准备脚本下载的官方视频。
+首次部署的设备从 [bm1684x-ep-demos](https://github.com/XingTunAI/bm1684x-ep-demos) 获取源码。安装匹配的 SDK 后，执行以下步骤；已有部署可跳过。这里选用准备脚本下载的官方视频。
 
 ```bash
 git clone https://github.com/XingTunAI/bm1684x-ep-demos.git
