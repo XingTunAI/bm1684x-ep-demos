@@ -1,5 +1,28 @@
 # HDMI 视频墙
 
+## 无显示器运行
+
+在 RK3588 仓库根目录运行。先按[环境准备](../../docs/setup.md)构建视频墙、准备 YOLOv8s INT8 模型及 coco.names。Web 模式由 RK3588 的 Python Pillow 将合成的 BGR 画面压成 JPEG。系统 Python 可用 `sudo apt install python3-pil` 安装。若已装在项目的 `demos/hdmi_wall/build/web-python`，如本次测试板，使用下方的 PYTHONPATH 即可。
+
+```bash
+hostname -I
+PYTHONPATH="$PWD/demos/hdmi_wall/build/web-python" \
+bash demos/hdmi_wall/multi_run.sh --web 192.168.5.190:8080 \
+  --devices 0,1 --streams 4 --duration 300 \
+  --input data/inputs/street/highway_1080p25_h264_8mbps.mp4 \
+  --decoder linear --infer-fps 0 --preview-fps 8 --wall-fps 8 --display-fps 8 \
+  --record-mode summary --telemetry-interval 5
+```
+
+把 IP 换成板子可达的本机 IPv4，输入换成已有本地视频，单卡用 `--devices 0`。同一局域网的浏览器打开 `http://192.168.5.190:8080/`，按卡号切换或全屏。页面显示各卡路数、当前卡状态及可用的 TPU 采样。关闭网页后推理继续运行，提前结束可在板端另一个终端执行 `bash demos/hdmi_wall/multi_run.sh --stop`。运行结束后端口释放。
+
+- `--web IP:端口` 同样适用于 `showcase.sh` 和 `observe.sh`，沿用各入口的模型与素材准备要求。普通 showcase 使用 Web 时默认每路预览、合成和浏览器取图上限均为 8 FPS，可分别用上面的三个参数调整。省略 `--web` 时使用原 HDMI 播放器。
+- 无需桌面会话。服务仅提供只读 HTTP，未设置登录或 TLS，适用于可信局域网。绑定 `0.0.0.0` 时所有 IPv4 网卡均可访问。要限制为本机可访问，可绑定 `127.0.0.1:8080`，电脑执行 `adb forward tcp:8080 tcp:8080` 后打开 `http://127.0.0.1:8080/`。
+- 所有卡持续消费预览帧，只有近期被请求的卡做 JPEG 压缩，多客户端复用最新图片。无人查看时仍有原视频墙合成和回传开销。网络较慢时先减小 `--display-fps`。实际浏览器帧率还受并发卡数、JPEG 压缩速度、网络与客户端影响。
+- `/status.json` 提供预览状态。`/device/0.jpg` 按设备编号请求最新图，首次可能返回 204，可稍后重试。启动异常查看运行目录的 `viewer.log`。端口占用时可换成 8081，浏览器使用相同端口。
+
+## HDMI 展示
+
 视频墙支持 1–4 张卡，每卡路数独立于卡数。优先看[4 / 8 / 16 / 24 / 32 路效果与命令](docs/layouts.md)：本轮 4 / 8 路每路约 24 FPS，16 / 24 路逐步降低，32 路约 7.5–8.7 FPS。**32 路可用于多路检测展示，但当前模型与流程达不到每路 24 FPS 的流畅播放。**
 
 线性输出＋8 块额外缓冲已接入正式入口。画面展示用不限频预览配置；复现 TPU / 吞吐结果用原预览 3 FPS 配置，见[配置与素材](docs/linear-materials.md)、[数据总览](docs/current-data.md)。

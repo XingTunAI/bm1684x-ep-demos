@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BM1684X · 实时视频墙</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0; color:#eaf2fa; background:#090f16; font:15px/1.5 Inter,"Microsoft YaHei",sans-serif}
+main {max-width:1920px; margin:auto; padding:clamp(10px,2vw,28px)}
+header,nav {display:flex; align-items:center; flex-wrap:wrap; gap:10px}
+header {justify-content:space-between; margin-bottom:14px}
+h1 {font-size:20px; margin:0}
+small {font:14px monospace; color:#94acc2}
+button {border:1px solid #33455b; border-radius:7px; background:#141f2d; color:inherit;
+        font:inherit; padding:8px 16px; cursor:pointer}
+button:hover {background:#213449}
+button[aria-pressed=true] {border-color:#50debe; color:#79efd3; background:#10312f}
+#status {color:#ffca83}
+#status.live {color:#79efd3}
+figure {margin:14px auto 0; position:relative; background:#030608; aspect-ratio:16/9;
+        max-width:calc((100dvh - 158px) * 16 / 9)}
+img {width:100%; height:100%; display:block; object-fit:contain}
+output {position:absolute; inset:0; display:grid; place-content:center; background:#080f18bd}
+output:empty {display:none}
+figure:fullscreen {max-width:none; width:100%; height:100%}
+@media(max-width:720px) {figure{max-width:100%} button{padding:6px 10px} h1{font-size:17px}}
+</style>
+<main>
+<header>
+  <h1>实时视频墙　<small>BM1684X EP</small></h1>
+  <span id="status" role="status">正在连接…</span>
+  <button id="full">全屏查看</button>
+</header>
+<nav aria-label="选择加速卡"></nav>
+<figure><img alt="多路检测预览"><output>等待画面…</output></figure>
+</main>
+<script>
+const nav = document.querySelector('nav')
+const frame = document.querySelector('img')
+const overlay = document.querySelector('output')
+const statusLine = document.querySelector('#status')
+const names = {waiting:'等待首帧', live:'实时', stale:'画面超时', disconnected:'视频源已断开',
+               ended:'已结束', error:'设备异常'}
+let selected, cards = [], fps = 8, tag = '', lastUpdate = 0
+let imageUrl
+let online = false
+const full = document.querySelector('#full')
+full.hidden = !document.fullscreenEnabled
+full.onclick = () => document.querySelector('figure').requestFullscreen()
+
+function showState() {
+  const card = cards.find(item => item.device === selected)
+  const fresh = performance.now() - lastUpdate < 3000 && tag
+  const state = online && card ? card.state : 'offline'
+  let message = names[state] || '连接中断，正在重试…'
+  if (state === 'live' && !fresh) message = tag ? '取图超时，正在重试…' : '等待画面…'
+  overlay.textContent = state === 'live' && fresh ? '' : message
+  statusLine.textContent = card ? [message,card.link,card.tpu].filter(Boolean).join(' · ') : message
+  statusLine.className = overlay.textContent ? '' : 'live'
+  for (const button of nav.children) {
+    button.setAttribute('aria-pressed', Number(button.value) === selected)
+  }
+}
+function select(device) {
+  if (device === selected) return
+  selected = device
+  tag = ''
+  frame.removeAttribute('src')
+  if (imageUrl) URL.revokeObjectURL(imageUrl)
+  showState()
+}
+async function get(path, headers = {}) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 4000)
+  try {
+    const response = await fetch(path, {headers, signal:controller.signal, cache:'no-store'})
+    if (response.status === 304 || response.status === 204) return
+    if (!response.ok) throw Error(response.status)
+    if (path === '/status.json') return await response.json()
+    return {blob:await response.blob(), tag:response.headers.get('ETag')}
+  } finally { clearTimeout(timer) }
+}
+async function refresh() {
+  try {
+    const data = await get('/status.json')
+    const changed = JSON.stringify(cards.map(c => [c.device,c.streams])) !==
+                    JSON.stringify(data.devices.map(c => [c.device,c.streams]))
+    cards = data.devices
+    fps = data.fps
+    online = true
+    if (changed) {
+      nav.replaceChildren()
+      for (const card of cards) {
+        const button = document.createElement('button')
+        button.value = card.device
+        button.textContent = '卡 ' + card.device + (card.streams ? ' · ' + card.streams + ' 路' : '')
+        button.onclick = () => select(card.device)
+        nav.append(button)
+      }
+      select(cards[0].device)
+    }
+  } catch { online = false }
+  showState()
+  setTimeout(refresh, 1000)
+}
+async function preview() {
+  const device = selected
+  const start = performance.now()
+  try {
+    if (device !== undefined && online && !document.hidden) {
+      const result = await get('/device/' + device + '.jpg', tag ? {'If-None-Match':tag} : {})
+      if (result && selected === device) {
+        if (imageUrl) URL.revokeObjectURL(imageUrl)
+        imageUrl = URL.createObjectURL(result.blob)
+        frame.src = imageUrl
+        tag = result.tag
+        lastUpdate = performance.now()
+        showState()
+      }
+    }
+  } catch { showState() }
+  setTimeout(preview, Math.max(10, 1000 / fps - (performance.now() - start)))
+}
+refresh()
+preview()
+</script>
+</html>

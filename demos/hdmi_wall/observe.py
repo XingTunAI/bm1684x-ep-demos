@@ -28,6 +28,7 @@ def arguments(argv=None):
                         help="Formal duration in seconds, plus 3s warmup; default 300.")
     parser.add_argument("--input", help="Optional local source; repeated without re-encoding.")
     multi_run.single.add_pipeline_arguments(parser)
+    multi_run.add_web_argument(parser)
     parser.set_defaults(preview_fps=10.0)
     parser.add_argument("--inference", choices=("on", "off"), default="on",
                         help="on loads YOLOv8s and score gate; off runs a genuine decoder-only baseline.")

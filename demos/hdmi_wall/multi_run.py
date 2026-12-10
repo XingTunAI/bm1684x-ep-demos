@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import ipaddress
 import json
 import math
 import os
@@ -23,6 +24,22 @@ import run as single
 
 
 LAUNCHER_KIND = "bm1684x-hdmi-wall-multi-v1"
+
+
+def web_address(value: str) -> str:
+    host, _, port = value.partition(":")
+    try:
+        address = ipaddress.IPv4Address(host)
+        if port.isdecimal() and 1 <= int(port) <= 65535:
+            return f"{address}:{int(port)}"
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError("expected IPv4:port, e.g. 192.168.1.20:8080 (port 1..65535)")
+
+
+def add_web_argument(parser):
+    parser.add_argument("--web", type=web_address, metavar="IP:PORT",
+                        help="Serve read-only HTTP preview on this IPv4 address instead of opening SDL.")
 
 
 def device_ids(value: str) -> list[int]:
@@ -106,6 +123,7 @@ def arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--active-limit", type=int, choices=range(33), default=0)
     parser.add_argument("--output-buffer", choices=("baseline", "reuse"), default="baseline")
     single.add_pipeline_arguments(parser)
+    add_web_argument(parser)
     single.add_observation_arguments(parser)
     parser.add_argument("--fifo-timeout", type=single.positive, default=90,
                         help="Maximum wait for each worker's FIFO, seconds.")
@@ -202,7 +220,7 @@ def build_plan(args: argparse.Namespace) -> dict:
         worker["device"] = device
         worker["fifo"] = str(device_output / "preview.bgr")
         workers.append(worker)
-    environment = single.player_environment()
+    environment = {} if args.web else single.player_environment()
     # The ctypes SDL viewer must load system multimedia libraries, not SOPHON's
     # worker libraries inherited from a shell or build environment.
     environment["LD_LIBRARY_PATH"] = os.environ.get("PLAYER_LIB_PATH") or "/usr/lib/aarch64-linux-gnu"
@@ -215,6 +233,11 @@ def build_plan(args: argparse.Namespace) -> dict:
         "width": 1920, "height": 1080, "fps": args.display_fps, "supervised_close": True,
         "readback_control": str(output / "readback-control.json") if args.inference == "on" else None,
     }
+    viewer_command = [python, str(root / "demos/hdmi_wall/viewer.py"), "--manifest", str(output / "viewer.json")]
+    if args.web:
+        viewer_command.extend(["--web", args.web])
+        manifest["web"] = args.web
+        manifest["readback_control"] = None
     return {
         "output": str(output), "selected_devices": args.devices,
         "streams_per_device": workers[0]["streams"] if len({item["streams"] for item in workers}) == 1 else None,
@@ -232,7 +255,7 @@ def build_plan(args: argparse.Namespace) -> dict:
         "telemetry_interval_seconds": args.telemetry_interval,
         "device_config": args.device_config, "device_configuration_context": args.device_configuration_context,
         "workers": workers, "viewer_manifest": manifest,
-        "viewer_command": [python, str(root / "demos/hdmi_wall/viewer.py"), "--manifest", str(output / "viewer.json")],
+        "viewer_command": viewer_command,
         "viewer_environment": environment,
         "shared_lock": str(root / "data/results/hdmi-wall/launcher.lock"),
     }
@@ -240,6 +263,8 @@ def build_plan(args: argparse.Namespace) -> dict:
 
 def required_files(args: argparse.Namespace, plan: dict) -> list[str]:
     names = [plan["viewer_command"][1]]
+    if args.web:
+        names.extend(str(Path(names[0]).with_name(name)) for name in ("web_viewer.py", "wall.html"))
     for worker in plan["workers"]:
         names.extend(single.required_files(args, worker))
     return list(dict.fromkeys(names))
@@ -542,6 +567,17 @@ def run(args: argparse.Namespace, plan: dict) -> int:
             metadata["viewer"] = single.capture_child_identity(process, plan["viewer_command"])
             viewer = (process, metadata["viewer"])
             publish()
+            if args.web:
+                deadline = time.monotonic() + 10
+                while not (output / "viewer-status.json").exists() and not signals:
+                    if process.poll() is not None or time.monotonic() >= deadline:
+                        raise RuntimeError(f"Web preview failed to start on {args.web}. See {output / 'viewer.log'}")
+                    time.sleep(.05)
+                if not signals:
+                    status = json.loads((output / "viewer-status.json").read_text(encoding="utf-8"))
+                    if not status.get("running"):
+                        raise RuntimeError(status.get("failure") or "Web preview failed")
+                    print(f"Web preview: http://{args.web}/ (use the board IP for 0.0.0.0)", flush=True)
             # The viewer opens every FIFO as it appears and drains hidden pages;
             # waiting for all workers first would exhaust early workers' 20s wait.
             for record in metadata["workers"]:

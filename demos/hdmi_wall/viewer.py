@@ -603,6 +603,7 @@ class SDLViewer:
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--web", metavar="IP:PORT")
     args = parser.parse_args(argv)
     state = display = None
     stopped = False
@@ -617,7 +618,11 @@ def main(argv=None):
     signal.signal(signal.SIGINT, stop)
     try:
         state, width, height, fps = read_manifest(args.manifest)
-        display = SDLViewer(width, height)
+        if args.web:
+            from web_viewer import WebViewer
+            display = WebViewer(args.web, width, height, fps, state)
+        else:
+            display = SDLViewer(width, height)
         next_render = next_status = 0.0
         turn = 0
         while not stopped:

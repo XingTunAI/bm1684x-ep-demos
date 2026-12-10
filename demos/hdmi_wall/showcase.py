@@ -94,10 +94,11 @@ def arguments(argv=None):
     parser.add_argument("--duration", type=multi_run.single.positive, default=None,
                         help="Formal seconds plus 3s warmup; default: showcase 1200 (20min), stress 10800 (3h).")
     parser.add_argument("--mode", choices=("showcase", "stress"), default="showcase",
-                        help="showcase prefers 8 channels/card; stress uses 32 channels/card with preview capped at 3 FPS. Both retain every card and HDMI preview.")
+                        help="showcase prefers 8 channels/card; stress uses 32 channels/card with preview capped at 3 FPS. Both retain every card and preview.")
     parser.add_argument("--input", help="Local video to repeat without re-encoding; omitted uses the original 1080p24 demo.")
     parser.add_argument("--streams", type=multi_run.single.positive, help="Channels per device (1..32); per-device profile overrides win.")
     multi_run.single.add_pipeline_arguments(parser, decoder="linear")
+    multi_run.add_web_argument(parser)
     parser.set_defaults(wall_fps=None, display_fps=None, local_eof=None)
     parser.add_argument("--preview-fps", type=multi_run.single.detection_preview_fps, default=None,
                         help="Per-stream preview cap; default -1 (uncapped) in showcase, 3 in stress. Inference is uncapped.")
@@ -173,6 +174,13 @@ def build_plan(args) -> dict:
     preview_fps = args.preview_fps if args.preview_fps is not None else (-1.0 if args.mode == "showcase" else 3.0)
     display_fps = args.display_fps if args.display_fps is not None else (30 if args.mode == "showcase" else 10)
     wall_fps = args.wall_fps if args.wall_fps is not None else 0.0
+    if args.web:
+        display_fps = args.display_fps or 8
+        if args.wall_fps is None:
+            wall_fps = float(display_fps)
+        if args.preview_fps is None and args.mode == "showcase":
+            preview_fps = min(10.0, float(display_fps))
+        launcher.extend(["--web", args.web])
     local_eof = args.local_eof or ("loop" if args.mode == "showcase" else "fail")
     pipeline = ["--local-eof", local_eof,"--decoder", args.decoder, "--decoder-buffers", str(args.decoder_buffers),
                 "--retrieve-every", str(args.retrieve_every), "--output-buffer", "reuse",
