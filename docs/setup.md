@@ -207,8 +207,6 @@ bash scripts/prepare.sh
 
 该脚本会安装基础构建工具，首次克隆官方 release 分支，并下载 YOLOv8 模型、类别文件和公开示例数据。它需要网络及系统包安装权限，不替代驱动和 SDK 安装。
 
-若在准备资源时出现 `cannot write meta file`，请用执行下载的账号检查所选官方样例的 `models/` 或 `datasets/`。目录可读仍可能无法创建下载临时文件。写入测试、选用可写目录和分项重试见[下载中断与完整性检查](../data/README.md#下载中断与完整性检查)。
-
 官方下载内容保持原样例目录：
 
 ```text
@@ -221,7 +219,7 @@ third_party/sophon-demo/
     datasets/
 ```
 
-示例视频、测试图片、COCO128 和 COCO 验证子集都保存在对应样例的 `datasets/`，不会自动复制到 `data/inputs/`。具体文件、用途、资源渠道和下载中断恢复步骤见[本地数据与官方资源清单](../data/README.md)。
+示例视频、测试图片、COCO128 和 COCO 验证子集都保存在对应样例的 `datasets/`，不会自动复制到 `data/inputs/`。具体文件、用途、资源渠道和校验说明见[本地数据与官方资源清单](../data/README.md)。
 
 需要可选 YOLOv8n 模型时：
 

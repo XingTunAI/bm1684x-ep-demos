@@ -58,61 +58,9 @@ third_party/sophon-demo/sample/<sample>/
 
 图片供单张检测检查或模型开发使用；两个 YOLO 主 `run.sh` 接收视频，不直接接收图片目录。自有素材使用 `data/inputs/`，自有模型使用 `data/models/`，通过对应命令行参数指定。视频是否满足分辨率、编码和帧率条件，以各 demo README 为准。
 
-## 下载中断与完整性检查
+## 资源校验
 
-**先定位写入错误。** 若日志已显示候选服务器速度和远端文件大小，随后报 `cannot write meta file BM1684X.tar.gz.dfss.meta`，先查板端 `models/`。若报错文件为 `coco.names.dfss.meta` 或视频的元数据文件，查 `datasets/`。若所有服务器均在读到文件信息之前超时，再检查板端到日志所示地址、端口的出站连接，或在另一台能联网的机器下载后复制回板端。
-
-在 EP 仓库根目录执行。若使用 YOLO26，把 SAMPLE 的最后一级改为 YOLO26；若单独克隆了 sophon-demo，把 SAMPLE 改为该副本中样例的绝对路径。
-
-```bash
-SAMPLE="$PWD/third_party/sophon-demo/sample/YOLOv8_plus_det"
-DIR="$SAMPLE/models"       # 类别表、视频使用 "$SAMPLE/datasets"
-id
-ls -ld "$SAMPLE" "$DIR"
-(
-  cd "$SAMPLE" || exit 1
-  if [ -d "$DIR" ]; then cd "$DIR" || exit 1; fi
-  pwd
-  df -h .
-  df -i .
-  findmnt -T . -o TARGET,OPTIONS
-  probe=$(mktemp .dfss-write-test.XXXXXX) && rm -- "$probe"
-)
-```
-
-`mktemp` 报 Permission denied 时，根据上面显示的当前目录检查属主和权限。若能创建测试文件，但原错误依旧，检查残留的 .dfss.meta 文件是否可写。已有共享部署请由管理员按需配置权限。新部署可将 EP 仓库克隆到用户主目录；需要使用 /userdata 时，可请管理员先建一个该用户专用的可写目录，再用普通用户克隆和下载。空间、inode 或只读挂载问题应在实际目标分区处理。
-
-官方脚本按 `datasets/`、`models/BM1684X/` 是否存在决定跳过，因此“目录存在”或再次运行脚本成功，不保证内容完整。先检查所需视频、类别、模型均存在且非空，再检查视频元数据、图像能否打开、模型能否被对应 SDK 加载。若发布方提供校验值，应比对校验值。
-
-目录尚未创建时，可以重新运行对应官方下载命令；目录已存在但文件缺失或损坏时，按下面的方法修复。
-
-缺少或损坏单个资源时，优先单独补齐。以下例子在 YOLO26 的 `datasets/` 内建立临时目录下载视频，检查后保留旧文件再替换；YOLOv8 改用 `YOLOv8_plus_det`。需已安装官方脚本使用的 `dfss` 和可用的 FFmpeg/ffprobe：
-
-```bash
-(
-  set -e
-  cd third_party/sophon-demo/sample/YOLO26/datasets
-  repair_dir=$(mktemp -d .repair.XXXXXX)
-  (
-    cd "$repair_dir"
-    python3 -m dfss --url=open@sophgo.com:sophon-demo/common/test_car_person_1080P.mp4
-  )
-  video=test_car_person_1080P.mp4
-  test -s "$repair_dir/$video"
-  ffprobe -v error -select_streams v:0 \
-    -show_entries stream=codec_name,width,height,avg_frame_rate -of json "$repair_dir/$video"
-  # 完整读取检查，避免仅元数据可读但视频尾部损坏
-  ffmpeg -v error -xerror -i "$repair_dir/$video" -f null -
-  if [ -e "$video" ]; then
-    mv -- "$video" "$video.incomplete.$(date +%Y%m%dT%H%M%S).$$"
-  fi
-  mv -- "$repair_dir/$video" "$video"
-)
-```
-
-其他数据使用同一公开前缀 `open@sophgo.com:sophon-demo/common/`，将文件名换成上表中的 `coco.names`、`test.tar.gz`、`coco128.tar.gz` 或 `coco_val2017_1000.tar.gz`。归档先用 `tar -tzf` 检查，再解压到临时目录，确认图片可读后补回缺失内容；保留已有自有素材。
-
-模型包地址分别为 `open@sophgo.com:sophon-demo/YOLOv8_plus_det/BM1684X.tar.gz` 和 `open@sophgo.com:sophon-demo/YOLO26_det/BM1684X.tar.gz`。同样先下载并解压到独立临时目录，核对所需模型后再补回对应 `models/BM1684X/`，不要删除整个现有模型目录。单纯 `test -s`、压缩包可解压或视频元数据可读都不是完整性保证。
+运行演示前，核对所选样例的视频、类别表和模型均存在且非空。用 ffprobe 核对视频编码、分辨率和帧率，用目标设备的 SDK 加载模型；有发布方提供的校验值时，核对文件哈希。
 
 ## HDMI 连续演示素材
 

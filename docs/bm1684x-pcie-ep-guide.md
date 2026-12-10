@@ -48,7 +48,7 @@ ffmpeg -hide_banner -decoders 2>&1 | grep h264_bm
 
 应看到工具路径、libbmrt 和 libbmlib 的实际位置，以及 h264_bm 解码器。依赖显示 not found 时，先检查运行库及库搜索路径。
 
-
+<!-- pagebreak -->
 
 <a id="section-2"></a>
 
@@ -73,20 +73,6 @@ bash scripts/prepare.sh
 bash demos/hdmi_wall/build.sh
 VIDEO=third_party/sophon-demo/sample/YOLOv8_plus_det/datasets/test_car_person_1080P.mp4
 ```
-
-### 模型或样片下载失败
-
-若 dfss 提示 `cannot write meta file`，先检查当前用户对实际下载目录的写权限。默认情况下，EP 工程把模型包下载到 `third_party/sophon-demo/sample/YOLOv8_plus_det/models/`，类别表和官方视频下载到同一样例的 `datasets/`。在仓库根目录用运行下载的账号执行：
-
-```bash
-SAMPLE="$PWD/third_party/sophon-demo/sample/YOLOv8_plus_det"
-id
-ls -ld "$SAMPLE" "$SAMPLE/models" "$SAMPLE/datasets"
-df -h "$SAMPLE"
-df -i "$SAMPLE"
-```
-
-目录属于 root 且权限为 755 时，普通用户可以进入和读取，只有属主可以在其中新建文件。先核对报错文件的父目录；子目录尚未创建时，核对样例目录。可在当前用户可写的目录重新准备资源，或请管理员给该用户配置对应目录的写权限。中断后按文件检查模型、类别表和视频，单独补齐缺失项，再继续构建。[写入测试和分项重试命令](https://github.com/XingTunAI/bm1684x-ep-demos/blob/master/data/README.md#下载中断与完整性检查)
 
 ### 接了 HDMI：先看单卡一路
 
