@@ -2,6 +2,7 @@
 """Run single-card decode + YOLOv8, with optional annotations and H.264 or H.265 output."""
 import argparse
 from datetime import datetime
+from fractions import Fraction
 import hashlib
 import importlib.util
 import json
@@ -56,6 +57,9 @@ def verify_outputs(directory, result, a):
                 '-of', 'json', str(stream / 'output.mp4')], timeout=max(60, a.duration + a.warmup))
                 meta = bench.probe_json(output)['streams'][0]
                 encoded = int(meta['nb_read_frames'])
+                playback_fps = float(Fraction(meta['avg_frame_rate']))
+                if abs(playback_fps - a.target_fps) > 0.05 or playback_fps <= 0:
+                    raise ValueError(f'Encoded playback rate {playback_fps:g} FPS differs from target {a.target_fps:g} FPS')
             services.sort()
             entry.update({'analyzed_frames': worker['frames_analyzed'], 'result_records': records,
                           'verified_encoded_frames': encoded, 'video': meta,
@@ -102,7 +106,7 @@ def evaluate_result(result, verified, count, measure_only, max_lateness_ms):
           result.get('exit_codes_after_cleanup') == [0] * count)
     ontime = all(x.get('max_schedule_lateness_ms') is not None and
                  x['max_schedule_lateness_ms'] <= max_lateness_ms for x in verified)
-    if result['status'] in ('fps_pass', 'fps_fail'):
+    if result['status'] in ('measured', 'fps_pass', 'fps_fail'):
         if measure_only:
             result['status'] = 'measured' if ok else 'error'
             result['fps_status'] = 'not_evaluated'
@@ -140,9 +144,7 @@ def main(argv=None):
     if extra.source_fps and (not extra.measure_only or any(
             item.split('=')[0] == '--target-fps' for item in remaining)):
         parser.error('--source-fps requires measurement without an explicit --target-fps')
-    a = bench.arguments(remaining)
-    # The runner applies its own output integrity and optional FPS/schedule policy.
-    a.measure_only = False
+    a = bench.arguments(remaining + ['--measure-only' if extra.measure_only else '--acceptance'])
     a.mode = extra.mode
     a.output_buffer = extra.output_buffer
     a.snapshot_class = extra.snapshot_class

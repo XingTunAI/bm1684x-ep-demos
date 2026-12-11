@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from pcie_link import device_link
+
 import argparse
 import datetime as dt
 import ipaddress
@@ -205,9 +207,19 @@ def build_plan(args: argparse.Namespace) -> dict:
     output = root / "data/results/hdmi-wall-multi" / run_id
     python = sys.executable if sys.platform.startswith("linux") else "/usr/bin/python3"
     workers = []
+    pcie_labels = viewer_pcie_labels(args.device_configuration_context)
     for device in args.devices:
         worker_values = dict(vars(args), device=device)
         worker_values.update(args.device_overrides.get(str(device), {}))
+        if args.web:
+            try:
+                link = device_link(device)
+            except (OSError, ValueError):
+                pass
+            else:
+                pcie_labels[device] = link["label"]
+                if worker_values["single_preview_height"] is None and (link["generation"], link["current_link_width"]) == (2, 1):
+                    worker_values["single_preview_height"] = 720
         worker_args = argparse.Namespace(**worker_values)
         worker = single.build_plan(worker_args)
         device_output = output / f"device_{device}"
@@ -224,7 +236,6 @@ def build_plan(args: argparse.Namespace) -> dict:
     # The ctypes SDL viewer must load system multimedia libraries, not SOPHON's
     # worker libraries inherited from a shell or build environment.
     environment["LD_LIBRARY_PATH"] = os.environ.get("PLAYER_LIB_PATH") or "/usr/lib/aarch64-linux-gnu"
-    pcie_labels = viewer_pcie_labels(args.device_configuration_context)
     manifest = {
         "devices": [{"device": item["device"], "fifo": item["fifo"], "output": item["output"],
                      "streams": item["streams"], "status": "starting",

@@ -6,6 +6,7 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import socket
 import threading
 import time
 
@@ -53,8 +54,9 @@ class PreviewRequest(BaseHTTPRequestHandler):
                 self.reply(200, "application/json", wall.status)
             elif self.path in wall.routes:
                 device = wall.routes[self.path]
-                wall.requested[device] = time.monotonic()
-                frame = wall.frames.get(device)
+                with wall.changed:
+                    wall.requested[device] = time.monotonic()
+                    frame = wall.frames.get(device)
                 if frame is None:
                     self.reply(204)
                 else:
@@ -63,17 +65,53 @@ class PreviewRequest(BaseHTTPRequestHandler):
                         self.reply(304)
                     else:
                         self.reply(200, "image/jpeg", jpeg, tag)
+            elif self.path in wall.stream_routes:
+                self.stream(wall, wall.stream_routes[self.path])
             else:
                 self.reply(404)
         except (ConnectionError, TimeoutError):
             pass
 
-    def reply(self, code, content_type="text/plain", data=b"", tag=None):
+    def stream(self, wall, device):
+        # Keep handler slots available for status, snapshots and switching cards.
+        if not wall.stream_slots.acquire(blocking=False):
+            self.reply(503)
+            return
+        with wall.changed:
+            wall.subscribers[device] += 1
+        try:
+            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 128 * 1024)
+            self.headers_for(200, "multipart/x-mixed-replace; boundary=epframe")
+            self.end_headers()
+            last = None
+            while True:
+                with wall.changed:
+                    available = wall.changed.wait_for(
+                        lambda: wall.closing or (device in wall.frames and wall.frames[device][0] != last),
+                        timeout=5)
+                    if not available or wall.closing:
+                        break
+                    last, jpeg = wall.frames[device]
+                # No per-client queue. After a slow write, take the newest completed frame.
+                self.wfile.write(b"--epframe\r\nContent-Type: image/jpeg\r\nContent-Length: " +
+                                 str(len(jpeg)).encode() + b"\r\n\r\n")
+                self.wfile.write(jpeg)
+                self.wfile.write(b"\r\n")
+            self.wfile.write(b"--epframe--\r\n")
+        finally:
+            with wall.changed:
+                wall.subscribers[device] -= 1
+            wall.stream_slots.release()
+
+    def headers_for(self, code, content_type):
         self.send_response(code)
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.send_header("Content-Type", content_type)
+
+    def reply(self, code, content_type="text/plain", data=b"", tag=None):
+        self.headers_for(code, content_type)
         if code not in (204, 304):
             self.send_header("Content-Length", str(len(data)))
         if tag:
@@ -93,6 +131,11 @@ class WebViewer:
         self.fps = fps
         self.html = Path(__file__).with_name("wall.html").read_bytes()
         self.routes = {f"/device/{page.device}.jpg": page.device for page in state.pages}
+        self.stream_routes = {f"/device/{page.device}.mjpg": page.device for page in state.pages}
+        self.changed = threading.Condition()
+        self.subscribers = {page.device: 0 for page in state.pages}
+        self.stream_slots = threading.BoundedSemaphore(8)
+        self.closing = False
         self.requested = {}
         self.pending = {}
         self.frames = {}
@@ -108,6 +151,12 @@ class WebViewer:
     def events(self, state):
         return False, False
 
+    def encode_and_publish(self, device, tag, pixels):
+        jpeg = encode_frame(self.size, pixels)
+        with self.changed:
+            self.frames[device] = tag, jpeg
+            self.changed.notify_all()
+
     def render(self, state, now):
         devices = []
         for page in state.pages:
@@ -119,18 +168,23 @@ class WebViewer:
                 tag, job = self.pending[device]
                 if not job.done():
                     continue
-                self.frames[device] = tag, job.result()
+                job.result()
                 del self.pending[device]
-            if not page.buffer.frames or now - self.requested.get(device, -10) > 2:
-                self.frames.pop(device, None)
-                continue
-            tag = f'"{device}-{page.buffer.latest_unix_ms}-{page.buffer.frames}"'
-            if device not in self.frames or self.frames[device][0] != tag:
-                pixels = bytes(page.buffer.latest)
-                self.pending[device] = tag, self.encoder.submit(encode_frame, self.size, pixels)
+            with self.changed:
+                if not page.buffer.frames or (not self.subscribers[device] and now - self.requested.get(device, -10) > 2):
+                    self.frames.pop(device, None)
+                    continue
+                tag = f'"{device}-{page.buffer.latest_unix_ms}-{page.buffer.frames}"'
+                if device in self.frames and self.frames[device][0] == tag:
+                    continue
+            pixels = bytes(page.buffer.latest)
+            self.pending[device] = tag, self.encoder.submit(self.encode_and_publish, device, tag, pixels)
         self.status = json.dumps(dict(devices=devices, fps=self.fps)).encode()
 
     def close(self):
+        with self.changed:
+            self.closing = True
+            self.changed.notify_all()
         self.server.shutdown()
         self.server.server_close()
         self.thread.join()

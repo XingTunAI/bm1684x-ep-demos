@@ -41,8 +41,9 @@ const overlay = document.querySelector('output')
 const statusLine = document.querySelector('#status')
 const names = {waiting:'等待首帧', live:'实时', stale:'画面超时', disconnected:'视频源已断开',
                ended:'已结束', error:'设备异常'}
-let selected, cards = [], fps = 8, tag = '', lastUpdate = 0
-let imageUrl
+let selected, cards = [], lastUpdate = 0
+let received = []
+let connection, imageUrl
 let online = false
 const full = document.querySelector('#full')
 full.hidden = !document.fullscreenEnabled
@@ -50,12 +51,14 @@ full.onclick = () => document.querySelector('figure').requestFullscreen()
 
 function showState() {
   const card = cards.find(item => item.device === selected)
-  const fresh = performance.now() - lastUpdate < 3000 && tag
+  const fresh = lastUpdate && performance.now() - lastUpdate < 3000
   const state = online && card ? card.state : 'offline'
   let message = names[state] || '连接中断，正在重试…'
-  if (state === 'live' && !fresh) message = tag ? '取图超时，正在重试…' : '等待画面…'
+  if (state === 'live' && !fresh) message = lastUpdate ? '取图超时，正在重试…' : '等待画面…'
   overlay.textContent = state === 'live' && fresh ? '' : message
-  statusLine.textContent = card ? [message,card.link,card.tpu].filter(Boolean).join(' · ') : message
+  const span = received.length ? received[received.length - 1] - received[0] : 0
+  const rate = fresh && span >= 500 ? '网页收帧 ' + ((received.length - 1) * 1000 / span).toFixed(1) + ' FPS' : ''
+  statusLine.textContent = card ? [message,card.link,rate,card.tpu].filter(Boolean).join(' · ') : message
   statusLine.className = overlay.textContent ? '' : 'live'
   for (const button of nav.children) {
     button.setAttribute('aria-pressed', Number(button.value) === selected)
@@ -64,29 +67,101 @@ function showState() {
 function select(device) {
   if (device === selected) return
   selected = device
-  tag = ''
-  frame.removeAttribute('src')
-  if (imageUrl) URL.revokeObjectURL(imageUrl)
+  resetPreview()
+  ensureStream()
   showState()
 }
-async function get(path, headers = {}) {
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 4000)
-  try {
-    const response = await fetch(path, {headers, signal:controller.signal, cache:'no-store'})
-    if (response.status === 304 || response.status === 204) return
-    if (!response.ok) throw Error(response.status)
-    if (path === '/status.json') return await response.json()
-    return {blob:await response.blob(), tag:response.headers.get('ETag')}
-  } finally { clearTimeout(timer) }
+function resetPreview() {
+  connection?.abort()
+  connection = undefined
+  lastUpdate = 0
+  received = []
+  frame.removeAttribute('src')
+  if (imageUrl) URL.revokeObjectURL(imageUrl)
+  imageUrl = undefined
 }
+async function stream(device, controller) {
+  // Read the short MIME headers across packet boundaries. JPEG payloads pass
+  // straight to Blob as views of network chunks, with no concatenation copy.
+  let watchdog
+  function arm() {
+    clearTimeout(watchdog)
+    watchdog = setTimeout(() => controller.abort(), 5000)
+  }
+  try {
+    arm()
+    const response = await fetch('/device/' + device + '.mjpg', {signal:controller.signal, cache:'no-store'})
+    if (!response.ok) throw Error(response.status)
+    const reader = response.body.getReader()
+    let chunk = new Uint8Array(0), offset = 0
+    async function refill() {
+      const part = await reader.read()
+      if (part.done) throw Error('end of stream')
+      chunk = part.value
+      offset = 0
+    }
+    let header = '', remaining = 0, parts = []
+    while (!controller.signal.aborted) {
+      if (offset === chunk.length) { await refill(); continue }
+      if (!remaining) {
+        header += String.fromCharCode(chunk[offset++])
+        if (header.length > 512) throw Error('invalid frame header')
+        if (!header.endsWith('\r\n\r\n')) continue
+        const length = /^Content-Length: (\d+)\r$/mi.exec(header)
+        remaining = Number(length?.[1])
+        if (!Number.isSafeInteger(remaining) || remaining < 1 || remaining > 32*1024*1024)
+          throw Error('invalid frame length')
+        header = ''
+      } else {
+        const count = Math.min(remaining, chunk.length - offset)
+        parts.push(chunk.subarray(offset, offset + count))
+        offset += count
+        remaining -= count
+        if (!remaining) {
+          if (connection !== controller) return
+          const next = URL.createObjectURL(new Blob(parts, {type:'image/jpeg'}))
+          frame.src = next
+          if (imageUrl) URL.revokeObjectURL(imageUrl)
+          imageUrl = next
+          parts = []
+          lastUpdate = performance.now()
+          received.push(lastUpdate)
+          while (received.length > 1 && lastUpdate - received[0] > 2000) received.shift()
+          arm()
+        }
+      }
+    }
+  } catch {
+    // The next status poll reconnects the visible card.
+  } finally {
+    clearTimeout(watchdog)
+    controller.abort()
+    if (connection === controller) connection = undefined
+  }
+}
+function ensureStream() {
+  if (!online || document.hidden || selected === undefined || connection) return
+  connection = new AbortController()
+  stream(selected, connection)
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) resetPreview()
+  else ensureStream()
+})
+window.addEventListener('pagehide', resetPreview)
 async function refresh() {
   try {
-    const data = await get('/status.json')
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 4000)
+    let data
+    try {
+      const response = await fetch('/status.json', {signal:controller.signal, cache:'no-store'})
+      if (!response.ok) throw Error(response.status)
+      data = await response.json()
+    } finally { clearTimeout(timer) }
     const changed = JSON.stringify(cards.map(c => [c.device,c.streams])) !==
                     JSON.stringify(data.devices.map(c => [c.device,c.streams]))
     cards = data.devices
-    fps = data.fps
     online = true
     if (changed) {
       nav.replaceChildren()
@@ -99,29 +174,11 @@ async function refresh() {
       }
       select(cards[0].device)
     }
-  } catch { online = false }
+    ensureStream()
+  } catch { online = false; resetPreview() }
   showState()
   setTimeout(refresh, 1000)
 }
-async function preview() {
-  const device = selected
-  const start = performance.now()
-  try {
-    if (device !== undefined && online && !document.hidden) {
-      const result = await get('/device/' + device + '.jpg', tag ? {'If-None-Match':tag} : {})
-      if (result && selected === device) {
-        if (imageUrl) URL.revokeObjectURL(imageUrl)
-        imageUrl = URL.createObjectURL(result.blob)
-        frame.src = imageUrl
-        tag = result.tag
-        lastUpdate = performance.now()
-        showState()
-      }
-    }
-  } catch { showState() }
-  setTimeout(preview, Math.max(10, 1000 / fps - (performance.now() - start)))
-}
 refresh()
-preview()
 </script>
 </html>

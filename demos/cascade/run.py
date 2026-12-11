@@ -2,11 +2,13 @@
 import argparse
 import hashlib
 import json
+import math
 import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,13 +22,30 @@ def save(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def matched_boxes(result_path, image_name, classes, target, min_score):
+    rows = json.loads(result_path.read_text(encoding="utf-8"))
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+        raise ValueError("Expected one image result in detections.json")
+    row = rows[0]
+    if row.get("image_name") != image_name or not isinstance(row.get("bboxes"), list):
+        raise ValueError("Missing boxes or mismatched image name in detections.json")
+    matches = []
+    for index, box in enumerate(row["bboxes"]):
+        if not isinstance(box, dict):
+            raise ValueError(f"Invalid detection at index {index}")
+        category, score, bbox = box.get("category_id"), box.get("score"), box.get("bbox")
+        if (type(category) is not int or not 0 <= category < len(classes)
+                or type(score) not in (int, float) or not 0 <= score <= 1
+                or not isinstance(bbox, list) or len(bbox) != 4
+                or not all(type(n) in (int, float) and math.isfinite(n) for n in bbox)
+                or bbox[2] <= 0 or bbox[3] <= 0):
+            raise ValueError(f"Invalid class, score or box at detection index {index}")
+        if classes[category] == target and score >= min_score:
+            matches.append(box)
+    return matches
+
 
 def run(args):
-    names = YOLO / "datasets/coco.names"
-    classes = names.read_text(encoding="utf-8").splitlines()
-    if args.target not in classes:
-        raise ValueError(f"Unknown class {args.target!r} in {names}")
-    class_id = classes.index(args.target)
     args.output.mkdir(parents=True, exist_ok=True)
     directory = Path(tempfile.mkdtemp(prefix="event-", dir=args.output.resolve()))
     print(f"Results: {directory}", flush=True)
@@ -35,17 +54,20 @@ def run(args):
              "review_device": args.review_device, "target": args.target,
              "reviewer": args.reviewer, "min_score": args.min_score, "source": str(args.image.resolve())}
     try:
+        names = YOLO / "datasets/coco.names"
+        classes = names.read_text(encoding="utf-8").splitlines()
+        if args.target not in classes:
+            raise ValueError(f"Unknown class {args.target!r} in {names}")
         shutil.copyfile(args.image, image)
         event["image_sha256"] = hashlib.sha256(image.read_bytes()).hexdigest()
         detected = directory / "detections.json"
         with (directory / "detector.log").open("w") as log:
+            start = time.monotonic()
             subprocess.run([ROOT / "tools/diagnostics/build/detector_check.pcie",
                             str(args.detector_device), YOLO / "models/BM1684X/yolov8s_int8_1b.bmodel",
                             names, detected, image], stdout=log, stderr=subprocess.STDOUT, check=True, timeout=args.timeout)
-        result, = json.loads(detected.read_text())
-        event["matches"] = [box for box in result["bboxes"]
-                            if box["category_id"] == class_id
-                            and box["score"] >= args.min_score]
+        event["detector_process_elapsed_s"] = round(time.monotonic() - start, 4)
+        event["matches"] = matched_boxes(detected, image.name, classes, args.target, args.min_score)
         if not event["matches"]:
             event["status"] = "no_match"
         else:

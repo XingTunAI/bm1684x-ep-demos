@@ -93,6 +93,7 @@ struct Config {
     uint64_t catchup_frames = 0;
     double catchup_fps = 0;
     bool observe_decode = false, inference_enabled = true;
+    int single_preview_height = 1080;
     double observe_preview_fps = 5, preview_fps = 10, wall_fps = 10;
     std::vector<size_t> compare_streams;
     double infer_fps = 0, max_frame_age_ms = 250;
@@ -100,7 +101,7 @@ struct Config {
 };
 static Config arguments(int argc, char** argv) {
     std::map<std::string, std::string> opts;
-    const std::vector<std::string> accepted = {"input", "inputs-file", "streams", "slots", "device", "bmodel", "classnames", "output", "warmup", "duration", "window", "conf", "nms", "local-eof", "output-buffer", "policy", "infer-fps", "max-frame-age-ms", "score-gate", "score-gate-model", "cpu-post", "image-path", "gate-merge-budget-kib", "record-mode", "prime-local-decoders", "observe-decode", "inference", "compare-streams", "observe-preview-fps", "preview-fps", "readback-control", "active-limit", "local-catchup-index", "preview-stage", "preview-mode", "wall-fps", "decoder", "decoder-buffers", "retrieve-every"};
+    const std::vector<std::string> accepted = {"input", "inputs-file", "streams", "slots", "device", "bmodel", "classnames", "output", "warmup", "duration", "window", "conf", "nms", "local-eof", "output-buffer", "policy", "infer-fps", "max-frame-age-ms", "score-gate", "score-gate-model", "cpu-post", "image-path", "gate-merge-budget-kib", "record-mode", "prime-local-decoders", "observe-decode", "inference", "compare-streams", "observe-preview-fps", "preview-fps", "readback-control", "active-limit", "local-catchup-index", "preview-stage", "preview-mode", "single-preview-height", "wall-fps", "decoder", "decoder-buffers", "retrieve-every"};
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
         if (arg == "--help") {
@@ -174,6 +175,8 @@ static Config arguments(int argc, char** argv) {
         throw std::runtime_error("preview-stage ablation requires observe-decode off");
     c.wall_fps = number("wall-fps", 10);
     if (!std::isfinite(c.wall_fps) || c.wall_fps < 0 || c.wall_fps > 120) throw std::runtime_error("wall-fps must be in [0,120]; 0 disables pacing");
+    c.single_preview_height = integer("single-preview-height", 1080);
+    if (c.single_preview_height != 144 && c.single_preview_height != 720 && c.single_preview_height != 1080) throw std::runtime_error("single-preview-height must be 144, 720 or 1080");
     c.preview_fps = number("preview-fps", 10);
     if (c.preview_fps != -1 && (c.preview_fps < 0 || c.preview_fps > 10))
         throw std::runtime_error("preview-fps must be -1 (unlimited) or in [0,10]");
@@ -523,8 +526,7 @@ static bool direct_yuv_csc(const cv::Mat& mat, int& csc) {
 
 struct PreviewTiming { double vpp = 0, readback = 0, draw = 0, submit = 0; };
 
-// Only 256x144 BGR pixels cross PCIe for preview. Each stream owns and reuses
-// its image, handle and host buffer; decoding and inference retain full input.
+// Preview readback uses a separate BGR surface and a reusable host buffer.
 class Thumbnail {
     bm_handle_t handle_ = nullptr;
     bm_image image_{};
@@ -532,7 +534,7 @@ class Thumbnail {
     int width_, height_;
     std::vector<unsigned char> pixels_;
 public:
-    explicit Thumbnail(int device, int width = 256, int height = 144)
+    explicit Thumbnail(int device, int width, int height)
         : width_(width), height_(height), pixels_(width * height * 3) {
         if (bm_dev_request(&handle_, device) != BM_SUCCESS)
             throw std::runtime_error("Preview device handle failed");
@@ -580,7 +582,7 @@ public:
             const int y2 = std::max(0, std::min(height_ - 1, static_cast<int>(box.y2 * sy)));
             if (x2 <= x1 || y2 <= y1) continue;
             const cv::Scalar color = box.class_id == 0 ? cv::Scalar(0, 220, 255) : cv::Scalar(80, 255, 100);
-            cv::rectangle(host, cv::Point(x1, y1), cv::Point(x2, y2), color, 1);
+            cv::rectangle(host, cv::Point(x1, y1), cv::Point(x2, y2), color, width_ >= 1280 ? 2 : 1);
         }
         timing.draw = millis(copied, Clock::now()); return host;
     }
@@ -672,7 +674,8 @@ class InferredPreview {
     std::unique_ptr<Item> pending_; bool stop_ = false; std::thread thread_;
     void run() {
         try {
-            Thumbnail thumbnail(state_.config.device);
+            const auto size = WallRenderer::preview_size(state_.config.sources.size(), false, state_.config.single_preview_height);
+            Thumbnail thumbnail(state_.config.device, size.width, size.height);
             Time next = Time::min();
             for (;;) {
                 std::unique_ptr<Item> item;
@@ -692,7 +695,7 @@ class InferredPreview {
                 struct Cleanup { bm_image& image; ~Cleanup(){bm_image_destroy(image);} } cleanup{image};
                 PreviewTiming timing;
                 auto host=thumbnail.render(image,item->boxes,csc,timing);
-                state_.wall.record_preview_bytes(256*144*3);
+                state_.wall.record_preview_bytes(host.total() * host.elemSize());
                 const auto submitted=Clock::now();
                 state_.wall.submit(id_,host,frame.sequence+1,item->boxes.size(),item->fps,
                     millis(frame.after_decode,submitted),frame.live?-1:millis(frame.due,submitted),
@@ -742,8 +745,9 @@ static void stream_thread(Shared& state, size_t id) {
         }
         const bool compare = state.config.observe_decode &&
             std::find(state.config.compare_streams.begin(), state.config.compare_streams.end(), id) != state.config.compare_streams.end();
+        const auto preview_size = WallRenderer::preview_size(state.config.sources.size(), compare, state.config.single_preview_height);
         std::unique_ptr<Thumbnail> thumbnail;
-        if (detector) thumbnail.reset(new Thumbnail(state.config.device, compare ? 640 : 256, compare ? 360 : 144));
+        if (detector) thumbnail.reset(new Thumbnail(state.config.device, preview_size.width, preview_size.height));
         const auto& source = state.config.sources[id];
         const bool live = live_source(source);
         sophon_demo::DeviceCapture cap; configure_capture(cap, source, state.config);
@@ -1009,7 +1013,7 @@ static void stream_thread(Shared& state, size_t id) {
             if (!async_preview && readback.enabled && (compare || state.config.preview_fps != 0) && ((!compare && state.config.preview_fps < 0) || last_preview == Time::min() || elapsed(last_preview, after_detect) >= (compare ? 1.0 / state.config.observe_preview_fps : 1.0 / state.config.preview_fps))) {
                 const auto preview_start = Clock::now();
                 const auto host = thumbnail->render(image, boxes[0], net.preprocess_csc, preview_timing, state.config.preview_stage);
-                if (state.config.preview_stage != "vpp") state.wall.record_preview_bytes(compare ? 640 * 360 * 3 : 256 * 144 * 3);
+                if (state.config.preview_stage != "vpp") state.wall.record_preview_bytes(preview_size.area() * 3);
                 const auto submitted = Clock::now();
                 if (state.config.preview_stage == "display") state.wall.submit(id, host, frame->sequence + 1, boxes[0].size(), process_fps,
                     millis(frame->after_decode, submitted), frame->live ? -1 : millis(frame->due, submitted),
@@ -1043,7 +1047,7 @@ static void stream_thread(Shared& state, size_t id) {
                     {"preview_ms", preview_ms},
                     {"preview_submitted", preview_submitted}, {"preview_vpp_ms", preview_timing.vpp},
                     {"preview_readback_ms", preview_timing.readback}, {"preview_draw_ms", preview_timing.draw},
-                    {"preview_submit_ms", preview_timing.submit}, {"preview_readback_bytes", preview_submitted && state.config.preview_stage != "vpp" ? (compare ? 640 * 360 * 3 : 256 * 144 * 3) : 0},
+                    {"preview_submit_ms", preview_timing.submit}, {"preview_readback_bytes", preview_submitted && state.config.preview_stage != "vpp" ? preview_size.area() * 3 : 0},
                     {"image_path", direct_yuv ? "yuv" : "bgr"}, {"preprocess_csc", net.preprocess_csc},
                     {"source_colorspace", frame->mat.u && frame->mat.u->frame ? static_cast<int>(frame->mat.u->frame->colorspace) : -1},
                     {"source_color_range", frame->mat.u && frame->mat.u->frame ? static_cast<int>(frame->mat.u->frame->color_range) : -1},
@@ -1104,6 +1108,7 @@ int main(int argc, char** argv) {
         const auto config = arguments(argc, argv); make_directory(config.output);
         diagnostic_trace::session().start();
         Shared state(config);
+        const auto preview_size = WallRenderer::preview_size(config.sources.size(), false, config.single_preview_height);
         json sources = json::array();
         for (size_t i = 0; i < config.sources.size(); ++i) sources.push_back({{"stream_id", i}, {"source_id", stream_name(i)}, {"source", redacted(config.sources[i])},
             {"live", live_source(config.sources[i])}, {"decoder_priming", live_source(config.sources[i]) ? "not_applicable_rtsp" : config.prime_local_decoders}});
@@ -1135,7 +1140,7 @@ int main(int argc, char** argv) {
             {"business_threads", config.sources.size() * (config.inference_enabled && config.policy == "latest" ? 2 : 1)},
             {"decoded_preview_threads", config.compare_streams.size()},
             {"model_instances", config.inference_enabled ? config.slots : 0}, {"draw", config.inference_enabled}, {"encode", false},
-            {"display", "HDMI via system ffplay or multi-device viewer"}, {"preview_max_fps", config.wall_fps}, {"per_stream_preview_fps", config.preview_fps}, {"preview_thumbnail", {256, 144}},
+            {"display", "HDMI via system ffplay or multi-device viewer"}, {"preview_max_fps", config.wall_fps}, {"per_stream_preview_fps", config.preview_fps}, {"preview_thumbnail", {preview_size.width, preview_size.height}},
             {"selected_comparison_thumbnail", config.observe_decode ? json({640, 360}) : json(nullptr)},
             {"wall_resolution", {1920, 1080}}});
         std::thread display([&]() { state.wall.run(); if (state.wall.failed()) state.fail("HDMI renderer: " + state.wall.error()); });
@@ -1235,7 +1240,8 @@ int main(int argc, char** argv) {
                 {"previews_submitted", s.previews_submitted}, {"previews_submitted_measured", s.previews_submitted_measured},
                 {"preview_mode", config.preview_mode}, {"preview_stage", config.preview_stage},
                 {"preview_readback_bytes_measured", (config.preview_stage == "vpp" ? 0 : s.previews_submitted_measured) *
-                    (config.observe_decode && std::find(config.compare_streams.begin(), config.compare_streams.end(), i) != config.compare_streams.end() ? 640 * 360 * 3 : 256 * 144 * 3)},
+                    WallRenderer::preview_size(config.sources.size(), config.observe_decode &&
+                        std::find(config.compare_streams.begin(), config.compare_streams.end(), i) != config.compare_streams.end(), config.single_preview_height).area() * 3},
                 {"preview_ms", s.preview.summary()}, {"preview_vpp_ms", s.preview_vpp.summary()},
                 {"preview_readback_ms", s.preview_readback.summary()}, {"preview_draw_ms", s.preview_draw.summary()}, {"preview_submit_ms", s.preview_submit.summary()},
                 {"analysis_completion_continuity", continuity_json(s.analysis_continuity, measured_seconds)},

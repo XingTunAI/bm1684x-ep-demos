@@ -29,6 +29,17 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(command[command.index('--local-catchup-index')+1], worker['local_catchup_index'])
         self.assertIn('/board/repo/data/segments/index.json', runner.required_files(args, plan))
 
+    def test_web_uses_negotiated_link_for_single_stream_preview(self):
+        links = {0: {"generation": 3, "current_link_width": 2, "label": "PCIe 3.0 x2"},
+                 1: {"generation": 2, "current_link_width": 1, "label": "PCIe 2.0 x1"}}
+        args = self.parse("--devices", "0,1", "--streams", "1", "--web", "127.0.0.1:8080")
+        with patch.object(runner, "device_link", side_effect=links.__getitem__):
+            plan = runner.build_plan(args)
+            self.assertEqual([w["single_preview_height"] for w in plan["workers"]], [1080, 720])
+            args.single_preview_height = 1080
+            plan = runner.build_plan(args)
+            self.assertEqual([w["single_preview_height"] for w in plan["workers"]], [1080, 1080])
+
     def test_per_device_preview_cap_does_not_change_streams_or_inference(self):
         args = self.parse("--devices", "0,1", "--infer-fps", "0")
         args.device_overrides = runner.normalize_device_overrides({

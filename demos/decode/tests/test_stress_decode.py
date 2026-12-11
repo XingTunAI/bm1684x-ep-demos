@@ -22,6 +22,13 @@ class DecodeTests(unittest.TestCase):
     def test_default_is_measurement(self):
         self.assertTrue(bench.arguments(['--input', 'example.mp4']).measure_only)
 
+    def test_lower_source_fps_only_checks_threshold_for_acceptance(self):
+        options = ['--input', 'example.mp4', '--target-fps', '24']
+        self.assertEqual(bench.arguments(options).target_fps, 24)
+        with patch('sys.stderr', new_callable=io.StringIO), self.assertRaises(SystemExit):
+            bench.arguments(options + ['--acceptance'])
+        self.assertFalse(bench.arguments(options + ['--acceptance', '--min-fps', '23']).measure_only)
+
     def test_zero_warmup_is_allowed(self):
         self.assertEqual(bench.arguments(['--input', 'example.mp4', '--warmup', '0']).warmup, 0)
 

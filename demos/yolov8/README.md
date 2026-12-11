@@ -128,7 +128,7 @@ bash demos/yolov8/run.sh --devices 0 --input "$video" --snapshot-class bus --war
 
 ![带框录像第 72 帧](../../data/showcase/mckinney-yolov8.jpg)
 
-`--mode encode` 在每个 `stream_00/` 等流目录保存带框 `output.mp4` 和逐帧 JSON。标签背景随类别变化；相邻标签过密时保留检测框，完整分数以 JSON 为准。显示路径在主机 BGR 图上绘制，然后提交给板端编码器。进程退出后会读回 MP4，核对视频帧数、编码和尺寸。
+`--mode encode` 在每个 `stream_00/` 等流目录保存带框 `output.mp4` 和逐帧 JSON。标签背景随类别变化；相邻标签过密时保留检测框，完整分数以 JSON 为准。显示路径在主机 BGR 图上绘制，然后提交给板端编码器。进程退出后会读回 MP4，核对帧数、编码、尺寸和平均播放帧率。播放帧率与目标帧率的允许偏差为 0.05 FPS。正式窗口内每秒实际完成的推理帧数见报告的平均 FPS。
 
 `--snapshot-class bus` 在每路首次出现置信度 ≥0.5 的公交车时，选该帧得分最高的匹配框，用卡上的 VPP 和 JPU 保存 `snapshot.jpg` 原始整帧及 `snapshot-roi.jpg` 局部。触发帧的 JSON 记录原框、偶数对齐后的实际裁剪框、文件名和耗时。两种输出可以在同一条命令中使用。把类别改为 `zebra` 可复跑未命中分支，报告中 `snapshot_frame` 为空。
 

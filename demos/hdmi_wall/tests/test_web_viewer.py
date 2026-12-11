@@ -81,3 +81,61 @@ class WebTests(unittest.TestCase):
         self.assertNotIn("private", str(data))
         wall.render(state, time.monotonic() + 3)
         self.assertEqual(request("/device/3.jpg")[0], 204)
+
+    def test_stream_sends_frames_and_closes_idle_connection(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Optional web viewer dependency Pillow unavailable")
+        page = viewer.DevicePage(1, Path("unused"), Path("private"), 12, 1)
+        state = viewer.ViewerState([page])
+        wall = WebViewer("127.0.0.1:0", 2, 2, 24, state)
+        self.addCleanup(wall.close)
+        conn = HTTPConnection(*wall.server.server_address, timeout=3)
+        self.addCleanup(conn.close)
+        conn.request("GET", "/device/1.mjpg")
+        res = conn.getresponse()
+        self.addCleanup(res.close)
+        self.assertEqual(res.status, 200)
+        self.assertIn("boundary=epframe", res.getheader("Content-Type"))
+        for i, channel in enumerate((2, 1)):
+            pixel = bytearray(3)
+            pixel[channel] = 255
+            page.buffer.feed(bytes(pixel) * 4, time.monotonic(), i)
+            wall.render(state, time.monotonic())
+            wall.pending[1][1].result(timeout=3)
+            wall.render(state, time.monotonic())
+            self.assertEqual(res.readline(), b"--epframe\r\n")
+            self.assertEqual(res.readline(), b"Content-Type: image/jpeg\r\n")
+            size = int(res.readline().split(b":")[1])
+            self.assertEqual(res.readline(), b"\r\n")
+            jpeg = res.read(size)
+            self.assertGreater(Image.open(BytesIO(jpeg)).getpixel((0, 0))[2-channel], 240)
+            self.assertEqual(res.readline(), b"\r\n")
+        wall.close()
+        self.assertEqual(res.read(), b"--epframe--\r\n")
+        self.assertEqual(wall.subscribers[1], 0)
+
+    def test_full_stream_capacity_preserves_status_and_snapshot_access(self):
+        try:
+            import PIL
+        except ImportError:
+            self.skipTest("Optional web viewer dependency Pillow unavailable")
+        page = viewer.DevicePage(1, Path("unused"), Path("private"), 12, 1)
+        wall = WebViewer("127.0.0.1:0", 2, 2, 24, viewer.ViewerState([page]))
+        self.addCleanup(wall.close)
+
+        def open_request(path):
+            conn = HTTPConnection(*wall.server.server_address, timeout=3)
+            self.addCleanup(conn.close)
+            conn.request("GET", path)
+            response = conn.getresponse()
+            self.addCleanup(response.close)
+            return response
+
+        clients = [open_request("/device/1.mjpg") for _ in range(8)]
+        self.assertTrue(all(client.status == 200 for client in clients))
+        self.assertEqual(open_request("/device/1.mjpg").status, 503)
+        self.assertEqual(open_request("/status.json").status, 200)
+        self.assertEqual(open_request("/device/1.jpg").status, 204)
+        self.assertEqual(open_request("/device/99.mjpg").status, 404)

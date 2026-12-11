@@ -130,6 +130,10 @@ def add_pipeline_arguments(parser: argparse.ArgumentParser, decoder="opencv") ->
                         help="Retrieve one of N decoded frames; every compressed frame is still decoded. Default 1.")
     parser.add_argument("--local-eof", choices=("loop", "fail", "stop"), default="loop",
                         help="Local file end: loop for display, fail to reject early EOF in a stress run.")
+    parser.add_argument("--preview-mode", choices=("sync", "async"), default="sync",
+                        help="Async sends matched frames and boxes to a separate preview thread.")
+    parser.add_argument("--single-preview-height", type=int, choices=(144, 720, 1080), default=None,
+                        help="Single-stream detection preview height. Web auto-selects 720 for PCIe Gen2 x1; otherwise 1080.")
     parser.add_argument("--display-fps", type=int, choices=range(1, 61), default=10,
                         help="Player refresh rate (1..60), independent of inference and preview generation.")
     parser.add_argument("--wall-fps", type=nonnegative_finite, default=10.0,
@@ -137,6 +141,8 @@ def add_pipeline_arguments(parser: argparse.ArgumentParser, decoder="opencv") ->
 
 
 def validate_pipeline(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.preview_mode == "async" and (args.observe_decode != "off" or args.image_path == "bgr" or args.local_catchup_index):
+        parser.error("async preview requires auto/yuv input without observation or local catchup")
     if args.wall_fps > 120:
         parser.error("--wall-fps must be between 0 and 120")
     if args.retrieve_every > 1 and (args.policy != "latest" or args.inference != "on" or
@@ -236,6 +242,7 @@ def build_plan(args: argparse.Namespace) -> dict:
         "--output-buffer", args.output_buffer, "--preview-fps", str(args.preview_fps), "--score-gate", args.score_gate,
         "--decoder", args.decoder, "--decoder-buffers", str(args.decoder_buffers),
         "--retrieve-every", str(args.retrieve_every), "--wall-fps", str(args.wall_fps),
+        "--single-preview-height", str(args.single_preview_height or 1080), "--preview-mode", args.preview_mode,
         "--active-limit", str(args.active_limit),
         "--record-mode", args.record_mode,
         "--prime-local-decoders", args.prime_local_decoders,
@@ -266,6 +273,7 @@ def build_plan(args: argparse.Namespace) -> dict:
         "classnames": str(classes), "score_gate_model": str(gate),
         "selected_device": args.device, "streams": args.streams,
         "output_buffer": args.output_buffer, "preview_fps": args.preview_fps,
+        "single_preview_height": args.single_preview_height or 1080,
         "decoder": args.decoder, "decoder_buffers": args.decoder_buffers if args.decoder == "linear" else None,
         "local_eof": args.local_eof, "retrieve_every": args.retrieve_every, "wall_fps": args.wall_fps,
         "gate_merge_budget_kib": args.gate_merge_budget_kib,

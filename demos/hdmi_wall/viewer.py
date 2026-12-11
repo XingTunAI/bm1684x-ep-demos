@@ -110,6 +110,14 @@ class DevicePage:
             after = os.fstat(descriptor)
             if not stat.S_ISFIFO(after.st_mode) or (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino):
                 raise ValueError("Preview FIFO changed while opening")
+            # Larger pipe bursts avoid repeatedly waking both processes for a 1080p frame.
+            if sys.platform.startswith("linux"):
+                import fcntl
+                try:
+                    if fcntl.fcntl(descriptor, fcntl.F_GETPIPE_SZ) < READ_BUDGET:
+                        fcntl.fcntl(descriptor, fcntl.F_SETPIPE_SZ, READ_BUDGET)
+                except (AttributeError, OSError):
+                    pass  # The kernel or per-user pipe quota can limit the size.
             self.fd, descriptor = descriptor, None
             self.writer_seen = False
         except FileNotFoundError:
@@ -648,7 +656,7 @@ def main(argv=None):
                 next_status = now + 1.0
             if now >= next_render or changed:
                 display.render(state, now)
-                next_render = time.monotonic() + 1.0 / fps
+                next_render = max(next_render + 1.0 / fps, time.monotonic())
             if not received:
                 time.sleep(.002)
     except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:

@@ -1,6 +1,6 @@
 # 让小模型筛选，再让大模型回答
 
-给程序一张图，YOLOv8s 先产生候选框。命中指定类别和分数门槛时，主控把事件交给大模型；没有命中就结束。可以在一张卡上依次执行，也可以把检测和生成分给两张卡。先从一张已知有人的图片开始。
+给程序一张图，YOLOv8s 先产生候选框。命中指定类别和分数门槛时，主控把事件交给大模型；没有命中就结束。可以在一张卡上依次执行，也可以把检测和生成分给两张卡。以下示例用街景图中的公交车触发复核。
 
 | 大模型接收什么 | 运行选项 | 输出可以怎样使用 |
 | --- | --- | --- |
@@ -23,25 +23,7 @@ python3 demos/cascade/run.py "$img" --target zebra
 
 ## 在 RK3588 准备文本生成
 
-模型文件使用[LLM 示例](../llm/README.md)里的 BM1684X、1.5B、INT4、512 token 单卡权重。下面的文本转述走算能 C++ BMRuntime 入口，使用官方 tokenizer，运行时只需主控上的原生可执行文件和匹配的依赖库。先安装资源下载工具 dfss，在仓库根目录执行：
-
-```bash
-QWEN="$PWD/third_party/sophon-demo/sample/Qwen"
-mkdir -p "$QWEN/models/BM1684X"
-(cd "$QWEN/models/BM1684X" && python3 -m dfss \
-  --url=open@sophgo.com:sophon-demo/Qwen/qwen2.5/qwen2.5-1.5b_int4_seq512_1dev.bmodel)
-(
-  cd "$QWEN/cpp" || exit 1
-  set -e
-  python3 -m dfss --url=open@sophgo.com:sophon-demo/Qwen/cpp/third_party.zip
-  python3 -m zipfile -e third_party.zip .
-  cmake -S qwen_bmlib -B qwen_bmlib/build -DTARGET_ARCH=pcie \
-    -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXE_LINKER_FLAGS="-L$PWD/third_party/lib_soc"
-  cmake --build qwen_bmlib/build -j2
-)
-```
-
-这里 `TARGET_ARCH=pcie` 选择 PCIe 的 libsophon 和 BMRuntime；归档中 `lib_soc` 提供 ARM64 tokenizer 静态库。编译产物应为 `$QWEN/cpp/qwen_bmlib/qwen_bmlib.pcie`。模型应位于 `$QWEN/models/BM1684X/qwen2.5-1.5b_int4_seq512_1dev.bmodel`。
+按[原生 LLM 准备步骤](../llm/README.md#在-rk3588-准备原生问答)下载权重、编译可执行文件并完成一次文本问答，再运行下面的检测触发示例。
 
 ## 选单卡或双卡
 
@@ -58,7 +40,7 @@ python3 demos/cascade/run.py "$img" --target bus --detector-device 0 --review-de
 python3 demos/cascade/run.py "$img" --target bus --detector-device 0 --review-device 1 --reviewer vlm
 ```
 
-每次运行创建自己的目录，终端会打印路径。`detections.json` 保留全部检测框（左上角 x、y、宽、高），`event.json` 保存图像 SHA256、设备编号和命中记录。文本生成成功时状态为 `reported`，看图复核完成为 `reviewed`。两者都有原始提示、回答和生成指标。失败时保留阶段、错误与已有结果，并返回非零退出码。换卡前用 `bm-smi --noloop` 确认实际卡号。[视觉语言模型准备说明](../vlm/README.md)
+每次运行创建自己的目录，终端会打印路径。`detections.json` 保留全部检测框（左上角 x、y、宽、高），`event.json` 保存图像 SHA256、设备编号和命中记录。文本生成成功时状态为 `reported`，看图复核完成为 `reviewed`。两者都有原始提示、回答和生成指标。`detector_process_elapsed_s` 记录从启动检测进程到退出的秒数，包含模型加载和图片处理。检测结果与输入文件名不符，或类别、分数、框坐标无效时，程序将事件标为 `error`。失败时保留阶段、错误与已有结果，并返回非零退出码。换卡前用 `bm-smi --noloop` 确认实际卡号。[视觉语言模型准备说明](../vlm/README.md)
 
 ## 这台开发板跑出的结果
 

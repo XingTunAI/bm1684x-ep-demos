@@ -39,7 +39,19 @@ class VerificationTests(unittest.TestCase):
         pipeline.evaluate_result(result, [{'ok': True, 'max_schedule_lateness_ms': 60000}], 1, False, 1000)
         self.assertEqual(result['status'], 'fail')
 
-    def check(self, encoded=2, frames=(0, 1), summary=True, mode='encode', buffer_mode=None, allocations=1, snapshot_class=None):
+    def test_measurement_at_source_rate_below_default_acceptance_threshold(self):
+        options = ['--input', 'clip.mp4', '--bmodel', 'example.bmodel', '--target-fps', '24', '--dry-run']
+        with patch('sys.stdout', new_callable=io.StringIO) as out:
+            self.assertEqual(pipeline.main(options), 0)
+        self.assertIn('--fps=24.0', json.loads(out.getvalue())['example'])
+        with patch('sys.stderr', new_callable=io.StringIO), self.assertRaises(SystemExit):
+            pipeline.main(options + ['--acceptance'])
+        result = {'status': 'measured', 'exit_codes_after_cleanup': [0]}
+        pipeline.evaluate_result(result, [{'ok': False}], 1, True, 1000)
+        self.assertEqual(result['status'], 'error')
+
+    def check(self, encoded=2, frames=(0, 1), summary=True, mode='encode', buffer_mode=None, allocations=1,
+              snapshot_class=None, playback_rate='24/1', target_fps=24):
         with tempfile.TemporaryDirectory() as tmp:
             stream = Path(tmp) / 'stream_00'
             stream.mkdir()
@@ -57,10 +69,10 @@ class VerificationTests(unittest.TestCase):
                         'transfer_wait_ms': 1, 'draw_ms': 5 if mode == 'encode' else None,
                         'encode_submit_ms': 10 if mode == 'encode' else None}) + '\n')
             probe = json.dumps({'streams': [{'codec_name': 'h264', 'width': 1920,
-                               'height': 1080, 'nb_read_frames': str(encoded)}]})
+                               'height': 1080, 'nb_read_frames': str(encoded), 'avg_frame_rate': playback_rate}]})
             with patch.object(pipeline.bench, 'capture', return_value=probe) as capture:
                 result = pipeline.verify_outputs(Path(tmp), {'measure_start_monotonic': 10,
-                    'measure_end_monotonic': 20}, SimpleNamespace(ffprobe='ffprobe', duration=10, warmup=5, mode=mode, snapshot_class=snapshot_class,
+                    'measure_end_monotonic': 20}, SimpleNamespace(ffprobe='ffprobe', duration=10, warmup=5, mode=mode, snapshot_class=snapshot_class, target_fps=target_fps,
                         **({'output_buffer': buffer_mode} if buffer_mode else {})))[0]
                 if mode == 'analysis':
                     capture.assert_not_called()
@@ -87,6 +99,12 @@ class VerificationTests(unittest.TestCase):
 
     def test_encoder_silently_loses_frame(self):
         self.assertFalse(self.check(encoded=1)['ok'])
+
+    def test_encoded_playback_rate_checked_even_with_all_frames(self):
+        for rate in ('12/1', '0/0', 'N/A'):
+            with self.subTest(rate=rate):
+                self.assertFalse(self.check(playback_rate=rate)['ok'])
+        self.assertTrue(self.check(playback_rate='30000/1001', target_fps=29.97)['ok'])
 
     def test_missing_detection_frame(self):
         result = self.check(frames=(0, 2))

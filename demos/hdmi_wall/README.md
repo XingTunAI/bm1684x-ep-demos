@@ -16,6 +16,7 @@ RK3588 为每路视频启动解码和 YOLOv8 检测，再把画面与检测框�
 
 ```bash
 bash demos/hdmi_wall/multi_run.sh --devices 0 --streams 1 --duration 60 --policy all --infer-fps 0 \
+  --preview-mode async --preview-fps -1 --display-fps 24 --wall-fps 24 --output-buffer reuse \
   --input data/showcase/mckinney-2026.mp4 --web 192.168.5.190:8080
 ```
 
@@ -27,6 +28,7 @@ bash demos/hdmi_wall/multi_run.sh --devices 0 --streams 1 --duration 60 --policy
 - `--web IP:端口` 同样适用于 `showcase.sh` 和 `observe.sh`，沿用各入口的模型与素材准备要求。普通 showcase 使用 Web 时默认每路预览、合成和浏览器取图上限均为 8 FPS，可分别用 `--preview-fps`、`--wall-fps`、`--display-fps` 调整。省略 `--web` 时使用原 HDMI 播放器。
 - 无需桌面会话。服务仅提供只读 HTTP，未设置登录或 TLS，适用于可信局域网。绑定 `0.0.0.0` 时所有 IPv4 网卡均可访问。要限制为本机可访问，可绑定 `127.0.0.1:8080`，电脑执行 `adb forward tcp:8080 tcp:8080` 后打开 `http://127.0.0.1:8080/`。
 - 所有卡持续消费预览帧，只有近期被请求的卡做 JPEG 压缩，多客户端复用最新图片。无人查看时仍有原视频墙合成和回传开销。网络较慢时先减小 `--display-fps`。实际浏览器帧率还受并发卡数、JPEG 压缩速度、网络与客户端影响。
+- 网页使用连续 MJPEG 流，页面顶部显示所选卡的实际 PCIe 链路和最近约 2 秒的网页收帧率。仅计算完整收到的 JPEG；推理 FPS 看画面里的 INF。可直接打开 `/device/0.mjpg` 观看指定卡的连续画面。
 - `/status.json` 提供预览状态。`/device/0.jpg` 按设备编号请求最新图，首次可能返回 204，可稍后重试。启动异常查看运行目录的 `viewer.log`。端口占用时可换成 8081，浏览器使用相同端口。
 
 </details>
@@ -64,14 +66,27 @@ bash demos/hdmi_wall/multi_run.sh --devices 0 --streams 1 --duration 60 --policy
 
 网页和 HDMI 用于现场预览。要交付视频文件，先验证[硬件编码与成品回读](../../examples/video/README.md)；需要带框录像时使用[YOLOv8 单卡编码](../yolov8/README.md#带框录像与事件抓拍)。
 
+## 单卡与双卡高清实时预览
+
+网页每卡一路时，程序读取板端实际协商的 PCIe 链路。Gen2 ×1 使用 1280×720 BGR 预览，Gen3 ×2 使用 1920×1080；未识别链路使用 1920×1080。可用 `--single-preview-height 720` 或 `1080` 显式指定。每卡多路沿用 256×144 缩略图。异步预览只保留最新待显示的帧和该帧的检测框，推理仍由 `--policy`、`--infer-fps` 控制。
+
+2026-12-11 在 RK3588 上按上面的网页命令改为 `--devices 0,1`，YOLOv8s INT8 B1、每卡一路 McKinney 1080p24、逐帧检测、复用输出缓冲，得到下面的运行中采样。两张卡并发推理，电脑依次读取各卡 MJPEG 约 7 秒；板端按状态计数器增量统计约 8 秒。预览列、模型输出列是卡到主机的应用字节；JPEG 经以太网传给电脑。
+
+| 卡和实际链路 | 预览像素 | 板端检测 FPS | 模型输出 MB/s | 预览回传 MB/s | 电脑收到帧/s |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 卡 0 · PCIe 2.0 ×1 | 1280×720 | 23.88 | 67.4 | 64.3 | 16.32 |
+| 卡 1 · PCIe 3.0 ×2 | 1920×1080 | 24.03 | 67.8 | 142.6 | 15.32 |
+
+网页此前用 10 FPS 定时轮询 JPEG，同机短测分别收到 7.9 和 6.6 帧/s。两次测试同时改变了预览生成、回传和网页取流配置。若要隔离单一因素，参见[已有的预览消融实验](../../docs/archive/pcie-findings-summary.md)和[PCIe 测试索引](../../docs/pcie-reading-guide.md)。
+
 ## 双卡实拍街景
 
 ```bash
-bash demos/hdmi_wall/multi_run.sh --devices 0,1 --streams 1 --duration 25 --policy all --infer-fps 0 \
+bash demos/hdmi_wall/multi_run.sh --devices 0,1 --streams 1 --duration 25 --policy all --infer-fps 0 --single-preview-height 144 \
   --input data/showcase/mckinney-2026.mp4 --web 127.0.0.1:18086
 ```
 
-通过 ADB 在电脑执行 `adb forward tcp:18086 tcp:18086`，打开 `http://127.0.0.1:18086/`。2026-12-11 用 YOLOv8s INT8 B1、卡 0 和 1 各一路，循环同一份 1080p24 本地视频。每次预热 3 秒、正式 25 秒、预览上限 10 FPS，分别从两页读取至少三张不同内容的 JPEG。三次正式窗口两卡均解码 600 帧，结果如下。
+通过 ADB 在电脑执行 `adb forward tcp:18086 tcp:18086`，打开 `http://127.0.0.1:18086/`。2026-12-11 用 YOLOv8s INT8 B1、卡 0 和 1 各一路，循环同一份 1080p24 本地视频。这组早期基线使用每卡 256×144 回传，每次预热 3 秒、正式 25 秒、预览上限 10 FPS，分别从两页读取至少三张不同内容的 JPEG。三次正式窗口两卡均解码 600 帧，结果如下。
 
 | 策略及送检上限 | 卡 0 检测 FPS | 卡 1 检测 FPS | 解释 |
 | --- | ---: | ---: | --- |

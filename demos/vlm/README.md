@@ -6,7 +6,7 @@
 
 ## 在 RK3588 原生构建 Python SAIL
 
-本机使用 ARM64 主控、Python 3.10、libsophon 0.5.1、媒体库 0.14.0。dfss 的 SAIL 自动安装脚本对 PCIe 仅接受 x86_64。RK3588 可在虚拟环境内原生构建 SAIL 3.10.2。若已能导入 `sail.EngineLLM` 和 `sail.Bmcv`，可直接使用该环境。
+本机使用 ARM64 主控、Python 3.10、libsophon 0.5.1、媒体库 0.14.0。先准备[官方 sophon-demo 源码](../../docs/setup.md#公共工具与依赖源码)，确认仓库里有 `third_party/sophon-demo/sample/Qwen2_5-VL/python/`。dfss 的 SAIL 自动安装脚本对 PCIe 仅接受 x86_64。RK3588 可在虚拟环境内原生构建 SAIL 3.10.2。已有可导入 `sail.EngineLLM` 和 `sail.Bmcv` 的环境时，复用该环境，从设置 `VLM` 的命令继续安装上游 Python 依赖和处理器。
 
 ```bash
 # 从 EP 仓库根目录执行；未安装基础工具时，先装匹配的系统包

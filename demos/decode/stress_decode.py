@@ -60,8 +60,10 @@ def arguments(argv=None):
         p.error('--steps must contain integers')
     if not a.steps or a.steps[0] < 1 or a.steps != sorted(set(a.steps)):
         p.error('--steps must be positive, unique and increasing')
-    if a.device < 0 or a.duration < a.window or a.min_fps > a.target_fps:
-        p.error('require device >= 0, duration >= window and min-fps <= target-fps')
+    if a.device < 0 or a.duration < a.window:
+        p.error('require device >= 0 and duration >= window')
+    if not a.measure_only and a.min_fps > a.target_fps:
+        p.error('--acceptance requires --min-fps <= --target-fps')
     if a.input:
         if '://' in a.input:
             p.error('use --inputs-file with separate RTSP URLs for live streams')

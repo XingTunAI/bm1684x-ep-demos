@@ -51,7 +51,7 @@ bash demos/decode/run.sh \
 |---|---|
 | `--warmup` | 每档预热秒数，不计入正式统计 |
 | `--duration` / `--window` | 正式记录时长 / 统计窗口秒数 |
-| `--measure-only` | 只记录，不应用帧率判定条件 |
+| `--measure-only` | 默认模式，只记录解码表现。24 FPS 素材可直接指定 `--target-fps 24` |
 | `--acceptance --min-fps` | 显式配置逐路窗口的判定条件 |
 | `--throughput` | 本地文件不限速读取；默认按源时间戳读取 |
 | `--stall-timeout` | 进度停滞的超时秒数 |

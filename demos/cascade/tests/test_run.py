@@ -7,7 +7,50 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 
-generate = runpy.run_path(str(Path(__file__).resolve().parents[1] / "run.py"))["generate"]
+runner = runpy.run_path(str(Path(__file__).resolve().parents[1] / "run.py"))
+generate = runner["generate"]
+
+
+class CascadeTests(unittest.TestCase):
+    def test_detector_output_gates_review_and_records_failures(self):
+        bus = {"category_id": 1, "score": 0.5, "bbox": [0, 0, 24, 20]}
+        cases = [
+            ("input.jpg", [bus], "review_pending"),
+            ("input.jpg", [], "no_match"),
+            ("input.jpg", [{**bus, "score": 0.49}], "no_match"),
+            ("other.jpg", [bus], "error"),
+            ("input.jpg", [{**bus, "score": None}], "error"),
+            ("input.jpg", [{**bus, "bbox": [0, 0, 24, 0]}], "error"),
+        ]
+        for name, boxes, expected in cases:
+            with self.subTest(name=name, boxes=boxes), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                names = root / "datasets/coco.names"
+                names.parent.mkdir()
+                names.write_text("person\nbus\n")
+                image = root / "street.jpg"
+                image.write_bytes(b"demo fixture")
+                args = SimpleNamespace(image=image, detector_device=0, review_device=1, reviewer="llm",
+                                       target="bus", min_score=0.5, detect_only=True, timeout=5, output=root)
+
+                def detect(command, **options):
+                    command[-2].write_text(json.dumps([{"image_name": name, "bboxes": boxes}]))
+
+                run = runner["run"]
+                with patch.dict(run.__globals__, YOLO=root), patch("subprocess.run", detect):
+                    if expected == "error":
+                        with self.assertRaises(ValueError):
+                            run(args)
+                    else:
+                        run(args)
+                result, = root.glob("event-*/event.json")
+                event = json.loads(result.read_text(encoding="utf-8"))
+                self.assertEqual(event["status"], expected)
+                self.assertGreaterEqual(event["detector_process_elapsed_s"], 0)
+                if expected == "error":
+                    self.assertEqual(event["failed_stage"], "detecting")
+                else:
+                    self.assertEqual(event["matches"], [bus] if expected == "review_pending" else [])
 
 
 class ReviewTests(unittest.TestCase):

@@ -32,6 +32,12 @@
 // rawvideo: -f rawvideo -pixel_format bgr24 -video_size 1920x1080 -framerate 10.
 class WallRenderer {
 public:
+    static cv::Size preview_size(size_t streams, bool comparison = false, int single_height = 1080) {
+        if (comparison) return cv::Size(640, 360);
+        if (streams == 1) return cv::Size(single_height * 16 / 9, single_height);
+        return cv::Size(256, 144);
+    }
+
     typedef std::chrono::steady_clock Clock;
     typedef Clock::time_point Time;
     WallRenderer(size_t count, const std::string& output_dir, int device,
@@ -145,7 +151,8 @@ public:
             throw std::runtime_error("Wall submit requires nonempty host CV_8UC3 BGR");
         Frame frame;
         const bool large = observation_enabled_ && selected_mask_[id];
-        copy_thumbnail(host_bgr, frame.image, large ? 640 : 316, large ? 360 : 164);
+        const auto size = preview_size(count_, large);
+        copy_thumbnail(host_bgr, frame.image, size.width, size.height);
         frame.count = frame_count;
         frame.sequence = frame_count ? frame_count - 1 : 0;
         frame.source_seconds = valid_nonnegative(source_seconds);
