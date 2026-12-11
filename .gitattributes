@@ -3,3 +3,4 @@
 *.md text eol=lf
 *.patch text eol=lf whitespace=-space-before-tab
 *.pdf binary
+data/showcase/SHA256SUMS text eol=lf
