@@ -856,18 +856,31 @@ void YoloV8_det::NMS(YoloV8BoxVec& dets, float nmsConfidence) {
 }
 
 void YoloV8_det::draw_result(cv::Mat& img, YoloV8BoxVec& result) {
-    for (int i = 0; i < result.size(); i++) {
-        if(result[i].score < 0.25) continue;
-        int left, top;
-        left = result[i].x1;
-        top = result[i].y1;
-        int color_num = i;
-        cv::Scalar color(colors[result[i].class_id % 25][0], colors[result[i].class_id % 25][1],
-                         colors[result[i].class_id % 25][2]);
-        cv::Rect bound = {result[i].x1, result[i].y1, result[i].x2 - result[i].x1, result[i].y2 - result[i].y1};
-
-        rectangle(img, bound, color, 2);
-        std::string label = std::string(m_class_names[result[i].class_id]) + std::to_string(result[i].score);
-        putText(img, label, cv::Point(left, top), cv::FONT_HERSHEY_SIMPLEX, 1, color, 2);
+    const cv::Rect canvas(0, 0, img.cols, img.rows);
+    const cv::Scalar palette[] = {{70, 205, 255}, {252, 170, 82}, {143, 227, 123},
+                                  {218, 145, 250}, {252, 212, 96}, {86, 148, 255}};
+    std::vector<cv::Rect> labels;
+    for (const auto& box : result) {
+        if (box.score < 0.25 || box.class_id < 0 || box.class_id >= static_cast<int>(m_class_names.size())) continue;
+        const cv::Rect bound = cv::Rect(cv::Point(cvRound(box.x1), cvRound(box.y1)),
+                                        cv::Point(cvRound(box.x2), cvRound(box.y2))) & canvas;
+        if (bound.empty()) continue;
+        const auto color = palette[box.class_id % 6];
+        cv::rectangle(img, bound, color, 3);
+        const std::string text = m_class_names[box.class_id] + " " + std::to_string(cvRound(100 * box.score)) + "%";
+        int baseline = 0;
+        const auto size = cv::getTextSize(text, cv::FONT_HERSHEY_SIMPLEX, 0.72, 2, &baseline);
+        const int height = size.height + baseline + 6;
+        const int x = std::max(0, std::min(bound.x, img.cols - size.width - 10));
+        for (int y : {bound.y - height, bound.y, bound.br().y - height}) {
+            cv::Rect tag(x, y, size.width + 10, height);
+            if ((tag & canvas) != tag || std::any_of(labels.begin(), labels.end(),
+                [&](const cv::Rect& other) { return !(other & tag).empty(); })) continue;
+            cv::rectangle(img, tag, color, cv::FILLED);
+            cv::putText(img, text, cv::Point(x + 5, y + size.height + 3), cv::FONT_HERSHEY_SIMPLEX,
+                        0.72, cv::Scalar(22, 26, 28), 2, cv::LINE_AA);
+            labels.push_back(tag);
+            break;
+        }
     }
 }

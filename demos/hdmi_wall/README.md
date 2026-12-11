@@ -1,188 +1,84 @@
 # HDMI 视频墙
 
+RK3588 为每路视频启动解码和 YOLOv8 检测，再把画面与检测框拼成视频墙。可以在板子的 HDMI 显示器上看，也可以在同网段电脑的浏览器上看。
+
+## 首次运行
+
+**接了 HDMI 显示器**，按[单卡首次运行](docs/single-device.md#首次运行)准备模型和随仓街景并启动卡 0。看到视频播放且框随目标更新，就跑通了一路。若从串口、ADB 或 SSH 操作，先按[显示配置](docs/display.md)给播放器指定板端桌面。
+
+**没有显示器**，用下面的网页方式。两种方式都从板端仓库根目录运行。
+
 ## 无显示器运行
 
-在 RK3588 仓库根目录运行。先按[环境准备](../../docs/setup.md)构建视频墙、准备 YOLOv8s INT8 模型及 coco.names。Web 模式由 RK3588 的 Python Pillow 将合成的 BGR 画面压成 JPEG。系统 Python 可用 `sudo apt install python3-pil` 安装。若厂商将 Pillow 装在项目的 `demos/hdmi_wall/build/web-python` 下，先执行 `export PYTHONPATH="$PWD/demos/hdmi_wall/build/web-python${PYTHONPATH:+:$PYTHONPATH}"`。用 `python3 -c "from PIL import Image"` 确认能加载 Pillow。
+1. 按[环境准备](../../docs/setup.md)确认卡号和 SDK。首次使用时执行 `bash scripts/prepare.sh --showcase` 准备 YOLOv8s 和类别，视频使用随仓街景，再执行 `bash demos/hdmi_wall/build.sh` 构建视频墙。
+2. 在板端运行 `python3 -c "from PIL import Image"`。若导入失败，系统 Python 可用 `sudo apt install python3-pil` 安装。若固件已将 Pillow 放在项目的 `demos/hdmi_wall/build/web-python` 下，可先执行 `export PYTHONPATH="$PWD/demos/hdmi_wall/build/web-python${PYTHONPATH:+:$PYTHONPATH}"` 并重试。
+3. 用 `hostname -I` 查出电脑可达的板端 IPv4，将下例的 IP 换成实际地址。先跑卡 0、一路、60 秒。
 
 ```bash
-hostname -I
-bash demos/hdmi_wall/multi_run.sh --web 192.168.5.190:8080 \
-  --devices 0,1 --streams 4 --duration 300 \
-  --input third_party/sophon-demo/sample/YOLOv8_plus_det/datasets/test_car_person_1080P.mp4 \
-  --decoder linear --infer-fps 0 --preview-fps 8 --wall-fps 8 --display-fps 8 \
-  --record-mode summary --telemetry-interval 5
+bash demos/hdmi_wall/multi_run.sh --devices 0 --streams 1 --duration 60 --policy all --infer-fps 0 \
+  --input data/showcase/mckinney-2026.mp4 --web 192.168.5.190:8080
 ```
 
-把 IP 换成电脑能访问的板端 IPv4。示例使用 `scripts/prepare.sh` 下载的视频，也可用 `--input` 指定自己的视频。单卡用 `--devices 0`。同一局域网的浏览器打开 `http://192.168.5.190:8080/`，按卡号切换或全屏。页面显示各卡路数、当前卡状态及可用的 TPU 采样。关闭网页后推理继续运行，提前结束可在板端另一个终端执行 `bash demos/hdmi_wall/multi_run.sh --stop`。运行结束后端口释放。
+在电脑浏览器打开 `http://192.168.5.190:8080/`（使用同一个 IP）。卡 0 的画面会持续更新。若有两张卡，可将命令改为 `--devices 0,1`，点击卡号切页。关闭浏览器后板端仍继续运行。提前结束时，在板端同一仓库的另一个终端执行 `bash demos/hdmi_wall/multi_run.sh --stop`。
 
-- `--web IP:端口` 同样适用于 `showcase.sh` 和 `observe.sh`，沿用各入口的模型与素材准备要求。普通 showcase 使用 Web 时默认每路预览、合成和浏览器取图上限均为 8 FPS，可分别用上面的三个参数调整。省略 `--web` 时使用原 HDMI 播放器。
+<details>
+<summary>网页端口、日志与预览帧率</summary>
+
+- `--web IP:端口` 同样适用于 `showcase.sh` 和 `observe.sh`，沿用各入口的模型与素材准备要求。普通 showcase 使用 Web 时默认每路预览、合成和浏览器取图上限均为 8 FPS，可分别用 `--preview-fps`、`--wall-fps`、`--display-fps` 调整。省略 `--web` 时使用原 HDMI 播放器。
 - 无需桌面会话。服务仅提供只读 HTTP，未设置登录或 TLS，适用于可信局域网。绑定 `0.0.0.0` 时所有 IPv4 网卡均可访问。要限制为本机可访问，可绑定 `127.0.0.1:8080`，电脑执行 `adb forward tcp:8080 tcp:8080` 后打开 `http://127.0.0.1:8080/`。
 - 所有卡持续消费预览帧，只有近期被请求的卡做 JPEG 压缩，多客户端复用最新图片。无人查看时仍有原视频墙合成和回传开销。网络较慢时先减小 `--display-fps`。实际浏览器帧率还受并发卡数、JPEG 压缩速度、网络与客户端影响。
 - `/status.json` 提供预览状态。`/device/0.jpg` 按设备编号请求最新图，首次可能返回 204，可稍后重试。启动异常查看运行目录的 `viewer.log`。端口占用时可换成 8081，浏览器使用相同端口。
 
-## HDMI 展示
-
-视频墙支持 1–4 张卡，每卡路数独立于卡数。优先看[4 / 8 / 16 / 24 / 32 路效果与命令](docs/layouts.md)：本轮 4 / 8 路每路约 24 FPS，16 / 24 路逐步降低，32 路约 7.5–8.7 FPS。**32 路可用于多路检测展示，但当前模型与流程达不到每路 24 FPS 的流畅播放。**
-
-线性输出＋8 块额外缓冲已接入正式入口。画面展示用不限频预览配置；复现 TPU / 吞吐结果用原预览 3 FPS 配置，见[配置与素材](docs/linear-materials.md)、[数据总览](docs/current-data.md)。
-
-在 RK3588 上调用 BM1684X，逐路解码、执行 YOLOv8 检测，并把图像和同帧检测框显示到 HDMI。每张卡支持配置 1–32 路，最多选择 4 张卡；多设备各有一个页面，切页时所有卡继续工作。已完成[三卡各 32 路五分钟测试](docs/three-card.md)，4 卡尚未上板验证。
-
-![双卡各 32 路，当前显示 device 0](images/hdmi-wall-decode-metrics.png)
-
-当前普通墙保留全部视频格：顶部显示总解码 / 总检测 FPS，每格显示 DEC、INF、LAG、AGE 和状态；启用遥测时设备按钮显示 TPU。图中使用官方 1080p24 本地素材，32 路输入目标为 768 FPS。屏幕字段逐项解释见 [指标说明](docs/wall-indicators.md)。
-
-**[当前数据与推荐配置](docs/current-data.md)** · [全仓库文档索引](../../docs/README.md)
-
-## 2026-09-28：优化状态与调用指令
-
-showcase / stress 已默认启用线性解码、8 块额外缓冲、输出复用和墙面不限频。showcase 默认每卡 8 路、预览不限频、播放器 30 FPS；stress 保留预览上限 3 FPS、播放器 10 FPS。普通 run / multi_run 保留 OpenCV 兼容默认值；使用下方单卡命令可显式启用线性优化。板端 `build-async/hdmi_wall.pcie` 是独立实验构建，`run.py` 当前没有 `--preview-mode` 参数，也不会自动选择该构建。
-
-### 现有入口：单卡 32 路低回传配置
-
-以下在板端执行，适用于本板已确认的 LightDM 显示环境。先结束同一卡上的现有实验；单卡启动器管理的运行使用下方停止命令，多卡入口使用其自己的停止命令。辅助模型须存在于 `data/models/score_gate/score_gate_reducemax_f32.bmodel`。
-
-```bash
-cd /userdata/bm1684x-ep-demos
-sudo bash demos/hdmi_wall/run.sh --stop
-
-sudo env DISPLAY=:0 \
-  XAUTHORITY=/var/run/lightdm/root/:0 \
-  SDL_VIDEODRIVER=x11 \
-  PLAYER_LIB_PATH=/usr/lib/aarch64-linux-gnu \
-  bash demos/hdmi_wall/run.sh \
-  --device 0 --streams 32 --model s --duration 300 \
-  --input /userdata/bm1684x-ep-demos/data/inputs/hdmi_wall_demo_loop_2400s.mp4 \
-  --policy latest --infer-fps 0 --max-frame-age-ms 250 \
-  --decoder linear --decoder-buffers 8 --retrieve-every 1 \
-  --wall-fps 0 --score-gate on --output-buffer reuse \
-  --gate-merge-budget-kib 64 --prime-local-decoders on \
-  --preview-fps 3 --record-mode summary
-```
-
-只检查调用计划时，在启动命令末尾加 `--dry-run`。实际设备编号需先核对；`--preview-fps 3` 是每路预览上限，不是推理限速，也不代表启用了异步预览。停止本次单卡运行：
-
-```bash
-sudo bash /userdata/bm1684x-ep-demos/demos/hdmi_wall/run.sh --stop
-```
-
-此命令使用现有启动器及默认构建，启动器预热为 3 秒。显式指定本板已有的 2400 秒素材，其他设备先按长素材说明准备并核对路径。2026-09-28 实测默认 24.73 秒短片循环时出现 EOF 重开日志，多路源滞后达数秒，超过 250 ms 门槛后持续丢帧并显示 STALE。不要省略长素材参数；长素材规避本次 300 秒运行中的 EOF 重开，不等于已经修复循环追赶机制，也不保证任意负载下不再落后。
-
-## 路数与画面效果
-
-[每卡 4 / 8 / 16 / 24 / 32 路效果](docs/layouts.md)：自适应布局、真实截图和各档实际预览帧率。希望画面更流畅时，使用其中的 `--preview-fps -1 --display-fps 30` 示例。
-
-## 选择运行入口
-
-多设备播放器新增 **READBACK ON / OFF** 按钮（快捷键 **R**）：所有卡一起停止或恢复模型结果与预览回传；关闭时保留真实解码、预处理和推理，改为显示各卡吞吐与 TPU 仪表页。双卡各 32 路的低回传配置、统计口径与实测见 [回传开关](docs/readback-toggle.md)。
-
-| 你的目的 | 入口 | 默认行为 | 操作文档 |
-|---|---|---|---|
-| 首次确认单卡推理和 HDMI 正常 | `run.sh` | device 0、1 路、1800 秒，系统 ffplay | [单设备运行](docs/single-device.md) |
-| 自己指定多卡、路数和检测参数 | `multi_run.sh` | devices 0,1、每卡 32 路、1800 秒，按钮切页 | [多设备运行](docs/multi-device.md) |
-| 双卡各 32 路、已测双 TPU 100% 的展示配置 | `showcase.sh --devices 0,2 --streams 32 --preview-fps 3 --display-fps 10` | 原 1080p24，线性 + 8 缓冲，预览 3 FPS；R 键切换 | [当前展示配置](docs/linear-materials.md) |
-| 运行当前默认每卡 8 路展示 | `showcase.sh --mode showcase` | 自动识别设备、每卡 8 路、预览不限频、播放器 30 FPS、20 分钟 | [展示与压测](docs/showcase.md) |
-| 多卡并行，采用已测高 TPU 负载档位 | `showcase.sh --mode stress` | 每卡 32 路、预览 3 FPS、提前 EOF 报错、3 小时 | [展示与压测](docs/showcase.md) |
-| 比较开启推理前后，解码是否降速或停顿 | `observe.sh` | 自动识别设备、每卡后台 32 路、300 秒，选 2 路放大对照 | [解码观测](docs/decoder-observation.md) |
-| 复现 device 1 的历史 30 路基准 | `benchmark.sh` | device 1、30 路、300 秒 | [单卡基准](docs/archive/performance-30.md#每次使用统一基准入口) |
-
-时长均指正式测量，另有 3 秒预热、初始化和收尾。展示默认 20 分钟、压测默认 3 小时；**默认时长不等于稳定性验收通过**；`stress` 不保证每次 TPU 采样为 100%。设备链路由实际发现结果决定，不按 device 编号猜测。各入口的参数并不完全通用，见 [命令参数](docs/parameters.md)。
-
-## 首次运行
-
-先按 [环境准备](../../docs/setup.md)通过 ADB 或 SSH 进入设备，确认 SDK、构建工具和图形桌面。以下在板端仓库根目录执行，以下示例目录为 `/userdata/bm1684x-ep-demos`：
-
-```bash
-cd /userdata/bm1684x-ep-demos
-bash scripts/prepare.sh
-bash demos/hdmi_wall/build.sh
-```
-
-资源已经准备好可跳过 `prepare.sh`。默认视频、类别和 YOLOv8s 模型来自官方样例目录；Git 不包含 SDK、视频或模型。资源缺失时见 [下载与恢复](../../data/README.md#官方资源)。
-
-先跑单卡 1 路、20 秒确认显示。下例适用于本板已经确认的 Xorg `:0`、LightDM 认证路径；ADB root 可去掉 `sudo`，其他桌面先按 [显示配置](docs/display.md)确认实际值：
-
-```bash
-sudo env DISPLAY=:0 \
-  XAUTHORITY=/var/run/lightdm/root/:0 \
-  SDL_VIDEODRIVER=x11 \
-  PLAYER_LIB_PATH=/usr/lib/aarch64-linux-gnu \
-  bash demos/hdmi_wall/run.sh \
-  --device 0 --streams 1 --model s --score-gate off --duration 20
-```
-
-正常时 HDMI 显示视频和检测框，终端打印本次结果目录。单卡运行提前停止使用相同权限执行 `bash demos/hdmi_wall/run.sh --stop`。
+</details>
 
 ## 多卡展示与压测
 
-用途分为 HDMI 墙展示（`--mode showcase`，默认每卡 8 路）和固定负载压测（`--mode stress`，默认每卡 32 路）。配置与判断标准见[两种用途](docs/showcase.md#两种用途)。
+| 目的 | 使用入口 | 先确认什么 |
+| --- | --- | --- |
+| 指定卡号与路数 | [多卡运行](docs/multi-device.md) | 每张卡有自己的页面，先确认每页都在更新 |
+| 选择画面布局 | [4 至 32 路实拍对照](docs/layouts.md) | 比较各路预览流畅度 |
+| 演示或固定负载压测 | [showcase 与 stress](docs/showcase.md) | 另需兼容的 score gate 辅助模型与足够长的素材 |
+| 复现已记录的吞吐结果 | [线性解码与低回传配置](docs/linear-materials.md) | 使用报告指定的素材、缓冲数和预览限频 |
+| 比较启用推理前后的解码情况 | [解码观测](docs/decoder-observation.md) | 对照同一输入的逐路解码数、停顿和推理数 |
 
-两小时、每卡 32 路、预览 3 FPS 的完整启动命令、参数含义、已有素材循环方式和结果查看见[长测操作说明](docs/showcase.md#两小时每卡-32-路预览-3-fps)。
+已有三卡各 32 路、每卡五分钟的[板测记录](docs/three-card.md)。各路在该次测试中独立读取同一本地文件。四卡配置仍待上板验证。
 
-先完成单卡检查。`showcase.sh` 还要求已准备兼容的辅助模型 `data/models/score_gate/score_gate_reducemax_f32.bmodel`；该文件不随 Git 分发，`prepare.sh` 也不生成它。只有主模型时，先使用 [multi_run.sh 的 gate off 命令](docs/multi-device.md#双设备运行)。
-
-下面先用 60 秒检查双卡完整 32 路页面；`auto` 会启动所有发现的设备，也可指定 `--devices 0,1`：
-
-```bash
-sudo env DISPLAY=:0 \
-  XAUTHORITY=/var/run/lightdm/root/:0 \
-  SDL_VIDEODRIVER=x11 \
-  PLAYER_LIB_PATH=/usr/lib/aarch64-linux-gnu \
-  bash demos/hdmi_wall/showcase.sh \
-  --devices auto --mode showcase --duration 60 \
-  --streams 32 --preview-fps 3 --display-fps 30
-```
-
-以上命令使用线性输出、8 块额外缓冲、输出复用和预览 3 FPS 的吞吐对照配置，不需要另加低回传 profile。本轮实测设备为 0、2，分别为 PCIe2 ×1 / PCIe3 ×1；设备编号以实际板卡为准。
-
-使用压测模式时，将 `--mode showcase` 改为 `--mode stress`。展示默认 20 分钟、压测默认 3 小时；删除 `--duration 60` 使用对应默认值，或显式指定时长；长素材准备、校验耗时及磁盘空间见 [长素材说明](docs/showcase.md#长素材与磁盘空间)。
-
-点击设备按钮、按 `1`–`4` 或左右键切页。`Esc`、关闭窗口、启动终端 `Ctrl+C` 会结束整场多卡运行；也可在另一终端执行：
-
-```bash
-sudo bash demos/hdmi_wall/showcase.sh --stop
-```
-
-多卡的 showcase、stress、observe 和 benchmark 共用多设备运行管理；切换模式前先结束当前任务。单卡 `run.sh` 使用自己的停止入口。
+![双卡各 32 路的历史画面，当前显示卡 0](images/hdmi-wall-decode-metrics.png)
 
 ## 文档导航
 
-| 类别 | 文档 |
-|---|---|
-| 连接和排错 | [ADB / SSH 与 HDMI 显示](docs/display.md) |
-| 操作与输出 | [单设备](docs/single-device.md) · [多设备](docs/multi-device.md) · [展示 / 压测](docs/showcase.md) · [解码对照](docs/decoder-observation.md) |
-| 参数和读数 | [命令参数](docs/parameters.md) · [屏幕指标](docs/wall-indicators.md) · [JSON / CSV 统计口径](../../docs/metrics.md) |
-| 抽帧 | [参数与历史画面对照](docs/archive/realtime-usage.md) · [32 路超龄淘汰机制](docs/archive/32-channel-realtime.md) |
-| 当前推荐与对照 | [数据总览](docs/current-data.md) · [回传开关](docs/readback-toggle.md) |
-| 实测 | [全部实测索引](docs/results.md) · [PCIe 对比](docs/archive/pcie-comparison.md) · [TPU 满载解码与回传隔离](docs/archive/capacity-validation.md) |
-| 开发 | [实时调度实现与测试](docs/realtime.md) |
-
-## 指标与限制
-
-输入 FPS、解码 DEC、检测 INF 和拼屏刷新率分别统计。`latest` 在完整解码后选择最新帧送检，因此减少检测帧数不等于减少解码负担。当前输出是一幅 1920×1080 视频墙；普通入口墙面上限为 10 FPS，showcase / stress 默认墙面不限频；showcase 每路预览不限频、播放器 30 FPS，stress 每路预览上限 3 FPS、播放器 10 FPS；底层不限频选项及独立播放器设置见[参数说明](docs/parameters.md#单路预览不限频2026-09-24)。视频墙不是 32 路独立的 1080p 编码输出。
-
-多个通道独立读取同一本地视频，不代表已验证同等数量的独立摄像头。源年龄不包含相机到屏幕的全部延时；TPU 满载、画面仍在动或总解码接近目标，也不能单独证明全部通道实时达标。逐路指标和对照方法见 [解码观测](docs/decoder-observation.md)。
-
-## 实际运行数据
-
-按 [实测索引](docs/results.md)查看当前功能验证、双卡档位对照及历史优化记录。报告保留原始输入、模型、时长、run ID 和限制；本地运行日志位于 `data/results/`，不随 Git 下载。
-
-## 通过 ADB 或 SSH 运行到 HDMI
-
-连接步骤和显示认证已集中到 [ADB / SSH 与 HDMI 显示](docs/display.md)，包含 LightDM 登录界面、已登录桌面和“推理运行但没有画面”的排查。
+| 想查什么 | 看这里 |
+| --- | --- |
+| 当前卡没有画面、桌面认证失败 | [显示配置与排错](docs/display.md) |
+| 屏幕上的 DEC、INF、LAG、AGE 是什么 | [屏幕指标](docs/wall-indicators.md) · [JSON 和 CSV 字段](../../docs/metrics.md) |
+| 切换回传或复核配置 | [回传开关](docs/readback-toggle.md) · [命令参数](docs/parameters.md) |
+| 找一轮测试的条件、数据或截图来源 | [数据总览](docs/current-data.md) · [实测与截图索引](docs/results.md) |
+| 复现早期单卡 30 路基准 | [历史配置与 benchmark 入口](docs/archive/performance-30.md#每次使用统一基准入口) |
 
 ## 抽帧与实时处理
 
-`latest / all`、检测限频和送检年龄的解释见 [抽帧设置](docs/archive/realtime-usage.md#抽帧与实时处理)。当前 32 路展示使用 latest；早期失败条件及逐帧对照保留在历史报告中。
+`latest` 策略在解码后选择最近一帧做检测。同一路的解码、检测、预览帧率因此可能不同。若要追查延迟，先看[调度实现](docs/realtime.md)，再看[逐帧与抽帧的历史画面对照](docs/archive/realtime-usage.md)。
 
-### 上板实测的 HDMI 效果
 
-原公路 1080p25 的逐帧 / 抽帧截图和测量表已移至 [历史画面对照](docs/archive/realtime-usage.md#上板实测的-hdmi-效果)，不与当前官方 1080p24 测试混用。
+## 选择画面输出
 
-## 截图素材
+网页和 HDMI 用于现场预览。要交付视频文件，先验证[硬件编码与成品回读](../../examples/video/README.md)；需要带框录像时使用[YOLOv8 单卡编码](../yolov8/README.md#带框录像与事件抓拍)。
 
-当前首页截图来自 SOPHON 官方车辆 / 行人视频；历史公路截图来自 Freestocks。来源、署名和衍生文件说明见 [截图素材](docs/results.md#截图素材)。
+## 双卡实拍街景
 
-### 更换视频素材（2026-09-28）
+```bash
+bash demos/hdmi_wall/multi_run.sh --devices 0,1 --streams 1 --duration 25 --policy all --infer-fps 0 \
+  --input data/showcase/mckinney-2026.mp4 --web 127.0.0.1:18086
+```
 
-showcase / stress 现在支持 `--input 本地视频 --streams N`，共用原生线性解码和 8 块额外缓冲；不需要诊断注入库。两份素材的稳定配置、运行命令和验收结果见[线性解码与素材配置](docs/linear-materials.md)。32 路容量仍须按素材验证，不能只凭总推理 FPS 判断通过。
+通过 ADB 在电脑执行 `adb forward tcp:18086 tcp:18086`，打开 `http://127.0.0.1:18086/`。2026-12-11 用 YOLOv8s INT8 B1、卡 0 和 1 各一路，循环同一份 1080p24 本地视频。每次预热 3 秒、正式 25 秒、预览上限 10 FPS，分别从两页读取至少三张不同内容的 JPEG。三次正式窗口两卡均解码 600 帧，结果如下。
+
+| 策略及送检上限 | 卡 0 检测 FPS | 卡 1 检测 FPS | 解释 |
+| --- | ---: | ---: | --- |
+| latest，5 FPS | 4.92 | 4.96 | 每路约 200 ms 选一帧；检测 123 / 124 帧 |
+| latest，0（不限） | 23.28 | 23.56 | 总是取最新可用帧，繁忙时允许覆盖；检测 582 / 589 帧 |
+| all，0（不限） | 23.96 | 23.96 | 每卡在窗口内完成 599 帧；含预热和收尾，全程各解码、检测 672 帧，策略丢帧为 0 |
+
+首次演示命令选逐帧处理。需要优先画面新鲜度时改为 `--policy latest --infer-fps 0`。如果业务只需每秒抽检 5 帧，可显式设 `--infer-fps 5`；普通 multi_run 的 latest 兼容默认值为 5。多路时按本机实测确定路数。运行 ID 末尾依次为 `c7a36808`、`efd131ed`、`4e2a1ce4`。现场物理 HDMI 显示需接屏另验。
+
+![卡 0 网页实测画面](../../data/showcase/mckinney-web.jpg)

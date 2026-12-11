@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run single-card decode + YOLOv8, with optional annotations and H264 output."""
+"""Run single-card decode + YOLOv8, with optional annotations and H.264 or H.265 output."""
 import argparse
 from datetime import datetime
 import hashlib
@@ -31,6 +31,7 @@ def verify_outputs(directory, result, a):
         try:
             worker = json.loads((stream / 'worker_summary.json').read_text())
             records = 0
+            snapshots = []
             services, lateness = [], []
             stages = {key: [] for key in ('decode_ms', 'analysis_ms', 'image_bridge_ms',
                       'preprocess_ms', 'inference_ms', 'inference_submit_ms', 'inference_sync_ms', 'input_release_ms', 'postprocess_ms', 'output_allocation_ms', 'output_copy_ms', 'transfer_wait_ms', 'output_transfer_ms', 'cpu_postprocess_ms', 'draw_ms', 'encode_submit_ms')}
@@ -40,6 +41,8 @@ def verify_outputs(directory, result, a):
                     if row['frame'] != records:
                         raise ValueError('Missing or duplicate detection result frame')
                     records += 1
+                    if 'snapshot' in row:
+                        snapshots.append((row['frame'], row['snapshot']))
                     if result.get('measure_start_monotonic', math.inf) <= row['completed_monotonic_s'] <= result.get('measure_end_monotonic', -math.inf):
                         services.append(row['service_ms'])
                         lateness.append(row['schedule_lateness_ms'])
@@ -61,18 +64,35 @@ def verify_outputs(directory, result, a):
                           'mean_stage_ms': {key: sum(values)/len(values) if values else None for key, values in stages.items()}})
             entry['buffer_management'] = {k: worker.get(k) for k in ('output_buffer', 'host_output_allocations', 'device_output_allocations', 'output_copy_bytes')}
             entry['ok'] = records == worker['frames_analyzed'] and records > 0
+            if getattr(a, 'snapshot_class', None):
+                expected = worker['snapshot_saved']
+                if len(snapshots) != int(expected) or worker['snapshot_class'] != a.snapshot_class:
+                    raise ValueError('Snapshot metadata and worker summary disagree')
+                dimensions = ((1920, 1080), tuple(snapshots[0][1]['roi_xywh'][2:]) if expected else ())
+                for filename, size in zip(('snapshot.jpg', 'snapshot-roi.jpg'), dimensions):
+                    path = stream / filename
+                    if expected:
+                        data = bench.capture([a.ffprobe, '-v', 'error', '-select_streams', 'v:0', '-count_frames',
+                                              '-show_entries', 'stream=codec_name,width,height,nb_read_frames',
+                                              '-of', 'json', str(path)])
+                        info = bench.probe_json(data)['streams'][0]
+                        if (info['width'], info['height']) != size or info['codec_name'] != 'mjpeg' or int(info['nb_read_frames']) != 1:
+                            raise ValueError('Invalid JPEG or dimensions: ' + str(path))
+                    elif path.exists():
+                        raise ValueError('Unexpected snapshot file: ' + str(path))
+                entry['snapshot_frame'] = snapshots[0][0] if expected else None
             if hasattr(a, 'output_buffer'):
                 entry['ok'] = entry['ok'] and worker.get('output_buffer') == a.output_buffer
                 if a.output_buffer == 'reuse':
                     entry['ok'] = entry['ok'] and worker.get('host_output_allocations') == 1 and worker.get('device_output_allocations') == 1
             if encode:
                 entry['ok'] = (entry['ok'] and records == worker['frames_submitted'] == encoded and
-                               meta['codec_name'] == 'h264' and (meta['width'], meta['height']) == (1920, 1080))
+                               meta['codec_name'] == getattr(a, 'output_codec', 'h264') and (meta['width'], meta['height']) == (1920, 1080))
             else:
                 entry['ok'] = (entry['ok'] and worker.get('mode') == 'analysis' and
                                worker['frames_submitted'] == 0 and not (stream / 'output.mp4').exists())
         except Exception as exc:
-            entry['error'] = str(exc)
+            entry.update(ok=False, error=str(exc))
         verification.append(entry)
     return verification
 
@@ -94,6 +114,8 @@ def evaluate_result(result, verified, count, measure_only, max_lateness_ms):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument('--source-fps', action='store_true',
+                        help='Pace measurement using the input video frame rate')
     parser.add_argument('--bmodel', type=Path, required=True)
     parser.add_argument('--classnames', type=Path, default=ROOT / 'third_party/sophon-demo/sample/YOLOv8_plus_det/datasets/coco.names')
     parser.add_argument('--app', type=Path, default=ROOT / 'demos/yolov8/build/pipeline_worker.pcie')
@@ -102,7 +124,9 @@ def main(argv=None):
     parser.add_argument('--score-gate-model', type=Path, default=ROOT / 'data/models/score_gate/score_gate_reducemax_f32.bmodel')
     parser.add_argument('--gate-merge-budget-kib', type=int, default=64)
     parser.add_argument('--transfer-slots', type=int, default=0, help='Experimental concurrent output transfers; 0 disables gate')
-    parser.add_argument('--bitrate', type=int, default=4000, help='H264 output kbps per stream')
+    parser.add_argument('--snapshot-class', help='Capture the first matching COCO class per stream at score >= 0.5')
+    parser.add_argument('--output-codec', choices=('h264', 'hevc'), default='h264')
+    parser.add_argument('--bitrate', type=int, default=4000, help='Output kbps per stream')
     parser.add_argument('--mode', choices=('analysis', 'encode'), default='encode')
     parser.add_argument('--image-path', choices=('bgr', 'yuv', 'device-bgr'), default=None)
     acceptance = parser.add_mutually_exclusive_group()
@@ -113,11 +137,18 @@ def main(argv=None):
     extra, remaining = parser.parse_known_args(argv)
     if extra.image_path is None:
         extra.image_path = 'device-bgr' if extra.mode == 'analysis' else 'bgr'
+    if extra.source_fps and (not extra.measure_only or any(
+            item.split('=')[0] == '--target-fps' for item in remaining)):
+        parser.error('--source-fps requires measurement without an explicit --target-fps')
     a = bench.arguments(remaining)
     # The runner applies its own output integrity and optional FPS/schedule policy.
     a.measure_only = False
     a.mode = extra.mode
     a.output_buffer = extra.output_buffer
+    a.snapshot_class = extra.snapshot_class
+    a.output_codec = extra.output_codec
+    if extra.output_codec != 'h264' and a.mode != 'encode':
+        parser.error('--output-codec hevc requires --mode encode')
     if extra.image_path != 'bgr' and a.mode != 'analysis':
         parser.error('device image paths support analysis mode only')
     if a.throughput or any('://' in x for x in a.sources):
@@ -133,12 +164,13 @@ def main(argv=None):
     if a.output == ROOT / 'data/results/decode':
         a.output = ROOT / ('data/results/analysis' if a.mode == 'analysis' else 'data/results/pipeline')
     def make_command(_, source, stream):
+        fps = "<source FPS>" if extra.source_fps and a.dry_run else a.target_fps
         return [str(extra.app.resolve()), f'--input={source}', f'--bmodel={extra.bmodel.resolve()}',
                 f'--classnames={extra.classnames.resolve()}', f'--device={a.device}',
-                f'--output={stream.resolve()}', f'--fps={a.target_fps}', f'--bitrate={extra.bitrate}',
+                f'--output={stream.resolve()}', f'--fps={fps}', f'--bitrate={extra.bitrate}',
                 f'--mode={a.mode}', f'--image_path={extra.image_path}', f'--output_buffer={extra.output_buffer}',
                 f'--score_gate={extra.score_gate}', f'--score_gate_model={extra.score_gate_model.resolve()}',
-                f'--gate_merge_budget_kib={extra.gate_merge_budget_kib}'] + ([
+                f'--gate_merge_budget_kib={extra.gate_merge_budget_kib}'] + (['--output_codec=hevc'] if a.output_codec == 'hevc' else []) + ([f'--snapshot_class={extra.snapshot_class}'] if extra.snapshot_class else []) + ([
                 '--transfer_lock=' + str((stream.parent / ('transfer_%02d.lock' % (int(stream.name.rsplit('_', 1)[1]) % extra.transfer_slots))).resolve())
                 ] if extra.transfer_slots else [])
     if a.dry_run:
@@ -153,7 +185,7 @@ def main(argv=None):
     state = {'status': 'running'}
     kind = 'local_file_decode_analysis' if a.mode == 'analysis' else 'local_file_decode_analysis_encode'
     try:
-        metadata = bench.preflight(a)
+        metadata = bench.preflight(a, use_source_fps=extra.source_fps)
         a.output.mkdir(parents=True, exist_ok=True)
         directory = a.output.resolve() / (datetime.now().strftime('%Y%m%d_%H%M%S') + f'_{os.getpid()}')
         directory.mkdir()

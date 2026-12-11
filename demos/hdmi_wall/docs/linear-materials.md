@@ -75,3 +75,34 @@ highway 24 路 stress 的最长结果间隔为 0.4648 / 0.4371 秒，过期帧�
 | 原素材预览 10 FPS 对照 | `20260928T093402Z-244bfb06` |
 
 使用 `telemetry-summary.json → formal_measurement.devices` 判断正式 TPU 样本；最外层 devices 包括初始化与收尾，不能混用。原生程序的 `status=measured` 和计数完整只表示测量完成，不能替代逐路连续性验收。
+
+
+## 单卡 32 路低回传配置（2026-09-28）
+
+以下在板端执行，适用于本板已确认的 LightDM 显示环境。先结束同一卡上的现有实验；单卡启动器管理的运行使用下方停止命令，多卡入口使用其自己的停止命令。辅助模型须存在于 `data/models/score_gate/score_gate_reducemax_f32.bmodel`。
+
+```bash
+cd /userdata/bm1684x-ep-demos
+sudo bash demos/hdmi_wall/run.sh --stop
+
+sudo env DISPLAY=:0 \
+  XAUTHORITY=/var/run/lightdm/root/:0 \
+  SDL_VIDEODRIVER=x11 \
+  PLAYER_LIB_PATH=/usr/lib/aarch64-linux-gnu \
+  bash demos/hdmi_wall/run.sh \
+  --device 0 --streams 32 --model s --duration 300 \
+  --input /userdata/bm1684x-ep-demos/data/inputs/hdmi_wall_demo_loop_2400s.mp4 \
+  --policy latest --infer-fps 0 --max-frame-age-ms 250 \
+  --decoder linear --decoder-buffers 8 --retrieve-every 1 \
+  --wall-fps 0 --score-gate on --output-buffer reuse \
+  --gate-merge-budget-kib 64 --prime-local-decoders on \
+  --preview-fps 3 --record-mode summary
+```
+
+只检查调用计划时，在启动命令末尾加 `--dry-run`。实际设备编号需先核对；`--preview-fps 3` 是每路预览上限，不是推理限速，也不代表启用了异步预览。停止本次单卡运行：
+
+```bash
+sudo bash /userdata/bm1684x-ep-demos/demos/hdmi_wall/run.sh --stop
+```
+
+此命令使用现有启动器及默认构建，启动器预热为 3 秒。显式指定本板已有的 2400 秒素材，其他设备先按长素材说明准备并核对路径。2026-09-28 实测默认 24.73 秒短片循环时出现 EOF 重开日志，多路源滞后达数秒，超过 250 ms 门槛后持续丢帧并显示 STALE。不要省略长素材参数；长素材规避本次 300 秒运行中的 EOF 重开，不等于已经修复循环追赶机制，也不保证任意负载下不再落后。

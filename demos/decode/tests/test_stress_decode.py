@@ -60,6 +60,19 @@ class DecodeTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, '1920x1080'):
                 bench.preflight(a)
 
+    def test_source_rate_detection_keeps_fixed_rate_benchmark_strict(self):
+        stream = {'width': 1920, 'height': 1080, 'codec_name': 'h264',
+                  'avg_frame_rate': '0/0', 'r_frame_rate': '24/1'}
+        probe = json.dumps({'streams': [stream]})
+        args = self.args()
+        with patch.object(Path, 'is_file', return_value=True):
+            with patch.object(bench, 'capture', side_effect=['version', 'h264_bm', probe]):
+                with self.assertRaisesRegex(RuntimeError, 'codec/FPS'):
+                    bench.preflight(args)
+            with patch.object(bench, 'capture', side_effect=['version', 'h264_bm', probe]):
+                bench.preflight(args, use_source_fps=True)
+        self.assertEqual(args.target_fps, 24)
+
     def test_sophon_probe_diagnostics(self):
         output = '{\nso addr : /opt/libbmvideo.so\nvpu firmware addr: /opt/firmware.bin\nVERSION=0, REVISION=364638\n"streams": []\n}'
         self.assertEqual(bench.probe_json(output), {'streams': []})

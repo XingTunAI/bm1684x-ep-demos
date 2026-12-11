@@ -39,7 +39,7 @@ class VerificationTests(unittest.TestCase):
         pipeline.evaluate_result(result, [{'ok': True, 'max_schedule_lateness_ms': 60000}], 1, False, 1000)
         self.assertEqual(result['status'], 'fail')
 
-    def check(self, encoded=2, frames=(0, 1), summary=True, mode='encode', buffer_mode=None, allocations=1):
+    def check(self, encoded=2, frames=(0, 1), summary=True, mode='encode', buffer_mode=None, allocations=1, snapshot_class=None):
         with tempfile.TemporaryDirectory() as tmp:
             stream = Path(tmp) / 'stream_00'
             stream.mkdir()
@@ -60,7 +60,7 @@ class VerificationTests(unittest.TestCase):
                                'height': 1080, 'nb_read_frames': str(encoded)}]})
             with patch.object(pipeline.bench, 'capture', return_value=probe) as capture:
                 result = pipeline.verify_outputs(Path(tmp), {'measure_start_monotonic': 10,
-                    'measure_end_monotonic': 20}, SimpleNamespace(ffprobe='ffprobe', duration=10, warmup=5, mode=mode,
+                    'measure_end_monotonic': 20}, SimpleNamespace(ffprobe='ffprobe', duration=10, warmup=5, mode=mode, snapshot_class=snapshot_class,
                         **({'output_buffer': buffer_mode} if buffer_mode else {})))[0]
                 if mode == 'analysis':
                     capture.assert_not_called()
@@ -73,6 +73,11 @@ class VerificationTests(unittest.TestCase):
 
     def test_reuse_rejects_repeated_allocations(self):
         self.assertFalse(self.check(mode='analysis', buffer_mode='reuse', allocations=2)['ok'])
+
+    def test_missing_snapshot_metadata_fails_output_check(self):
+        result = self.check(mode='analysis', snapshot_class='bus')
+        self.assertFalse(result['ok'])
+        self.assertIn('snapshot_saved', result['error'])
 
     def test_matching_outputs(self):
         result = self.check()

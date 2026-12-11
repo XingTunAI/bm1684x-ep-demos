@@ -1,0 +1,5 @@
+bmodel_path: ../models/BM1684X/qwen2.5-1.5b_int4_seq512_1dev.bmodel
+token_path: ./token_config
+dev_ids: 0
+generation_mode: greedy
+enable_thinking: false

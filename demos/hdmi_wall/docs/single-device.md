@@ -2,7 +2,21 @@
 
 [仓库首页](../../../README.md) / [HDMI 文档导航](../README.md#文档导航) / [实测索引](results.md)
 
-`run.sh` 管理一张卡的 worker 与系统 ffplay。默认 1 路、device 0、正式 1800 秒；需要多个设备页面时使用 [multi_run.sh](multi-device.md)。
+`run.sh` 管理一张卡的 worker 与系统 ffplay。没有 HDMI 显示器时，使用[单卡网页预览](../README.md#无显示器运行)。默认 1 路、device 0、正式 1800 秒；需要多个设备页面时使用 [multi_run.sh](multi-device.md)。
+
+## 首次运行
+
+完成 SDK 和图形桌面准备后，从仓库根目录执行。以下直接启动命令用于有权访问板子桌面的终端；通过串口、ADB 或 SSH 启动前，先按[连接与显示说明](display.md)选择显示地址和认证文件。首次使用仓库里的街景短片。
+
+```bash
+bash scripts/prepare.sh --showcase
+bash demos/hdmi_wall/build.sh
+bash demos/hdmi_wall/run.sh \
+  --streams 1 --device 0 --model s --score-gate off --duration 20 \
+  --input data/showcase/mckinney-2026.mp4 --policy all --infer-fps 0
+```
+
+`prepare.sh` 会安装基础工具并下载官方资源；已经准备好的环境和资源可跳过这一步。运行命令加 `--dry-run` 可以先查看计划，不启动检测或播放器。正常启动后显示带检测框的视频墙，控制台打印日志目录。提前结束时，在同一仓库的另一个板端终端用相同身份执行 `bash demos/hdmi_wall/run.sh --stop`。
 
 ## 依赖与输入
 
@@ -19,19 +33,6 @@
 `scripts/prepare.sh` 准备默认 YOLOv8s 模型、类别及示例视频，数据由 [SOPHON 官方脚本](https://github.com/sophgo/sophon-demo/blob/release/sample/YOLOv8_plus_det/scripts/download.sh)获取。已有模型、仅缺视频时，可按[资源获取与缺失文件恢复](../../../data/README.md#官方资源)单独补齐。YOLOv8n 需要另运行 `scripts/prepare_yolov8n.sh`。辅助模型必须与检测器的输出布局一致；未准备时保持 `--score-gate off`。
 
 当前 Python 启动器只提供 s/n 官方模型预设，不接受自定义 `--bmodel` 或 `--classnames` 参数。
-
-## 首次运行
-
-完成 SDK 和图形桌面准备后，从仓库根目录执行。以下直接启动命令用于有权访问板子桌面的终端；通过 ADB 或 SSH 启动前，先按[连接与显示说明](display.md)选择显示地址和认证文件。首次使用官方视频即可，无需自行创建 `data/inputs/input.mp4`：
-
-```bash
-bash scripts/prepare.sh
-bash demos/hdmi_wall/build.sh
-bash demos/hdmi_wall/run.sh \
-  --streams 1 --device 0 --model s --score-gate off --duration 20
-```
-
-`prepare.sh` 会安装基础工具并下载官方资源；已经准备好的环境和资源可跳过这一步。运行命令加 `--dry-run` 可以先查看计划，不启动检测或播放器。正常启动后显示带检测框的视频墙，控制台打印日志目录。
 
 `--duration` 设置正式测量秒数；程序在各路就绪后另预热 3 秒，总耗时还包含初始化与收尾。省略时默认为 1800 秒。默认单路、device 0、YOLOv8s、score gate 关闭、`latest`、不限检测启动帧率、送检前最大帧年龄 250 ms；参数支持范围可查看：
 

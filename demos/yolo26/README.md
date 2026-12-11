@@ -6,7 +6,7 @@
 
 验证状态：当前默认 FP32 + BGR 路径尚无完成检测正确性验收及连续吞吐复测的记录。历史 INT8 + YUV 数据及其限制见[实际运行数据](#实际运行数据)。
 
-## 依赖与数据
+## 第一次运行
 
 先完成[环境准备](../../docs/setup.md)。需要 Linux、C++11、CMake 3.13+、Python 3.9+、libsophon 和 SOPHON FFmpeg/OpenCV；普通桌面 OpenCV 不能替代设备 VideoCapture 与 BMImage 扩展。
 
@@ -15,9 +15,16 @@
 ```bash
 bash third_party/sophon-demo/sample/YOLO26/scripts/download.sh --BM1684X
 bash demos/yolo26/build.sh
+bash demos/yolo26/run.sh --devices 0 --duration 60
 ```
 
-资源渠道：[SOPHGO 官方 YOLO26 样例](https://github.com/sophgo/sophon-demo/tree/release/sample/YOLO26)与[官方下载脚本](https://github.com/sophgo/sophon-demo/blob/release/sample/YOLO26/scripts/download.sh)。示例视频、测试图片、COCO128、COCO 验证子集和类别文件保存在 `third_party/sophon-demo/sample/YOLO26/datasets/`。完整清单、用途和下载中断后的恢复步骤见[数据与官方资源说明](../../data/README.md)。
+资源渠道：[SOPHGO 官方 YOLO26 样例](https://github.com/sophgo/sophon-demo/tree/release/sample/YOLO26)与[官方下载脚本](https://github.com/sophgo/sophon-demo/blob/release/sample/YOLO26/scripts/download.sh)。示例视频、测试图片、COCO128、COCO 验证子集和类别文件保存在 `third_party/sophon-demo/sample/YOLO26/datasets/`。各类素材的清单和用途见[数据与官方资源说明](../../data/README.md)。
+
+也可使用 `python3 demos/yolo26/run.py`。所有相对路径均以仓库根目录为基准。
+
+启动后终端打印 `Results:` 和本次结果目录。等待测量与收尾结束，再检查外层 `summary.json` 的 `status` 是否为 `completed`、各卡 `exit_code` 是否为 0；卡级 `summary.json` 中查看 FPS 与 `records_complete`。若失败，先读同目录的 `device_<id>.log`。首次单路跑通后再增加路数或设备。
+
+## 依赖与数据
 
 构建产物为 `demos/yolo26/build/yolo26_streams.pcie`。`build.sh` 的额外参数传给 CMake，`BUILD_JOBS` 默认 2；`BUILD_DIR` 可调整构建位置，但下述运行入口固定查找默认 `build/`。
 
@@ -34,9 +41,6 @@ bash demos/yolo26/build.sh
 ## 运行
 
 ```bash
-# 单卡，测量 60 秒
-bash demos/yolo26/run.sh --devices 0 --duration 60
-
 # 双卡，每卡 2 路，测量 300 秒
 bash demos/yolo26/run.sh --devices 0,1 --streams 2 --duration 300
 
@@ -46,10 +50,6 @@ bash demos/yolo26/run.sh --devices 0 --duration 60 \
   --bmodel data/models/yolo26.bmodel --classnames data/models/classes.names \
   --output data/results/yolo26
 ```
-
-也可使用 `python3 demos/yolo26/run.py`。所有相对路径均以仓库根目录为基准。
-
-启动后终端打印 `Results:` 和本次结果目录。等待测量与收尾结束，再检查外层 `summary.json` 的 `status` 是否为 `completed`、各卡 `exit_code` 是否为 0；卡级 `summary.json` 中查看 FPS 与 `records_complete`。若失败，先读同目录的 `device_<id>.log`。首次单路跑通后再增加路数或设备。
 
 | 参数 | 含义与默认值 |
 |---|---|
@@ -101,7 +101,7 @@ data/results/yolo26/<run-id>/
 
 正式区间完成 13,043 帧，状态为 `measured`，`records_complete=true`。这些字段只证明吞吐测量与记录核验完成。同阶段图像核对出现过检测框坐标异常，检测正确性尚未完成验收，因此此数据不能作为可用检测性能结论。
 
-上表配置与当前默认的 **FP32 + BGR** 不同；当前默认没有可引用的连续吞吐实测值，本次目录和多卡入口整理也未上板复测。两者不能直接比较，更不能把总 FPS 当成每路 FPS。首次运行应先核对检测结果，再讨论并发性能。
+上表是早期 **INT8 + YUV** 数据。下方单路记录使用当前默认的 **FP32 + BGR**。
 
 ## 模型契约与底层功能
 
@@ -126,3 +126,18 @@ BUILD_DIR=demos/yolo26/build/parser bash demos/yolo26/build.sh -DPARSER_ONLY=ON
 逐帧 JSON 和日志持续占用磁盘，阶段耗时列表保存在内存用于计算分位数；更长时长、更多路数会增加内存和收尾耗时。长时间运行需预留足够的内存、磁盘及收尾时间。
 
 本 demo 不包含编码、跟踪或 HDMI 显示。逐帧记录完整不能代替检测准确率检查，模型输入大小也不会自动减少原始视频解码量。其他计时与 FPS 说明见[共享指标说明](../../docs/metrics.md)。
+
+
+## 如何核对第一次检测
+
+从输入视频取一帧，按原图坐标绘出输出框，比较目标位置与类别，再读吞吐数字。若需要把整个画面描述成一句话，可单独试[VLM 单图问答](../vlm/README.md)。
+
+## 随仓街景和官方模型对照
+
+```bash
+bash demos/yolo26/run.sh --devices 0 --input data/showcase/mckinney-2026.mp4 --warmup 3 --duration 20
+```
+
+2026-12-11，卡 0、YOLO26s FP32 batch 1、BGR、1920×1080 H.264、24 FPS、置信度 0.25。独立短测中，20 秒窗口解码和完成检测均为 480 帧，即 24.00 FPS；流水线 P95 33.36 ms。含预热共 552 条记录。运行 ID 为 `20261211T070454_5f5d8b50e5a3`。
+
+使用官方 Python BMCV 实现、相同 FP32 权重和源视频在卡 1 解码并检测第 0、72、144 帧。按 0.25 阈值，本实现分别输出 18、14、8 个框，官方实现为 16、13、8 个。两套输出都在车道位置检出车辆，个别候选不同。这里保留两套[逐框坐标与分数](../../data/showcase/yolo26-comparison.json)，三帧对照未覆盖精度集。公开精度仍需用带标注数据单独验收。

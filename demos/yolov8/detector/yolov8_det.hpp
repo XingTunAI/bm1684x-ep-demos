@@ -82,7 +82,7 @@ public:
         if (ifs.is_open()) {
             std::string line;
             while (std::getline(ifs, line)) {
-                line = line.substr(0, line.length() - 1);
+                if (!line.empty() && line.back() == '\r') line.pop_back();
                 m_class_names.push_back(line);
             }
         }

@@ -39,6 +39,15 @@ class PlanTests(unittest.TestCase):
         for key,value in [('--score-gate','on'),('--output-buffer','reuse'),('--gate-merge-budget-kib','128')]:
             self.assertEqual(command[command.index(key)+1],value)
 
+    def test_encode_mode_reaches_each_selected_card(self):
+        args = runner.arguments('yolov8', ['--mode', 'encode', '--devices', '0,1', '--snapshot-class', 'bus', '--output-codec', 'hevc'])
+        for card in runner.build_plan(args)['cards']:
+            command = card['command']
+            self.assertEqual(command[command.index('--mode') + 1], 'encode')
+            self.assertIn('--source-fps', command)
+            self.assertEqual(command[command.index('--snapshot-class') + 1], 'bus')
+            self.assertEqual(command[command.index('--output-codec') + 1], 'hevc')
+
     def test_single_card_defaults(self):
         for family in ('yolov8', 'yolo26'):
             with self.subTest(family=family):
@@ -71,6 +80,7 @@ class PlanTests(unittest.TestCase):
                     self.assertTrue(command[1].endswith(str(Path('demos/yolov8/runner.py'))))
                     self.assertEqual(command[command.index('--steps') + 1], '4')
                     self.assertIn('--measure-only', command)
+                    self.assertIn('--source-fps', command)
                     self.assertEqual(command[command.index('--mode') + 1], 'analysis')
                     self.assertTrue(command[command.index('--app') + 1].endswith(str(Path('demos/yolov8/build/pipeline_worker.pcie'))))
                 else:

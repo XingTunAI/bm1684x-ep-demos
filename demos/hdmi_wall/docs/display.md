@@ -1,9 +1,9 @@
-# ADB / SSH 连接与 HDMI 显示
+# 从远程终端或维护串口输出到 HDMI
 
 [仓库首页](../../../README.md) / [HDMI 文档导航](../README.md#文档导航) / [实测索引](results.md)
 
 
-电脑端的 `adb shell`、`ssh` 连接步骤见[进入设备](../../../docs/setup.md#从电脑进入设备)。下面的命令均在进入设备后的 Linux 终端执行，示例仓库位于 `/userdata/bm1684x-ep-demos`，且已完成资源准备和编译。
+串口、ADB 和 SSH 的登录步骤见[进入设备](../../../docs/setup.md#从电脑进入设备)。下面的命令均在进入设备后的 Linux 终端执行，示例仓库位于 `/userdata/bm1684x-ep-demos`，且已完成资源准备和编译。
 
 连接方式和显示目标是两回事。启动器优先继承当前终端的 `DISPLAY`；SSH 的 `localhost:10.0`、`localhost:11.0` 等地址会把窗口送到电脑端的 X11 转发服务。板子本地 X11 桌面常为 `:0`，还必须配套使用该桌面的认证文件。仅修改 `DISPLAY` 不能解决认证不匹配。
 
@@ -49,7 +49,7 @@ sudo env DISPLAY=:0 \
   --policy latest --infer-fps 5 --max-frame-age-ms 250
 ```
 
-ADB 若以普通用户进入，同样使用第二条命令；SSH 若已是 root，使用第一条。`--device 1` 是本次实测设备，其他机器先用 `bm-smi --noloop` 确认编号。上面的环境变量仅作用于这次启动。提前停止时，ADB root 使用 `bash demos/hdmi_wall/run.sh --stop`，普通用户结束以 sudo 启动的运行时使用 `sudo bash demos/hdmi_wall/run.sh --stop`。
+串口、ADB 和 SSH 登录后均按当前用户选择命令：root 使用第一条，普通用户需要读取该 root 认证文件时使用第二条。`--device 1` 是本次实测设备，其他机器先用 `bm-smi --noloop` 确认编号。上面的环境变量仅作用于这次启动。提前停止时，ADB root 使用 `bash demos/hdmi_wall/run.sh --stop`，普通用户结束以 sudo 启动的运行时使用 `sudo bash demos/hdmi_wall/run.sh --stop`。
 
 上述显示配置已通过 ADB root 复跑验证：正式运行 30 秒，单路 YOLOv8s、score gate 关闭，检测完成 5 FPS；从板子 `:0` 桌面采集的截图确认了视频和检测框，结束后检测程序和播放器均退出。记录位于板端 `data/results/hdmi-wall/20260909T035307Z-df79fc6f/`，属于本地输出，不随 Git 下载。
 

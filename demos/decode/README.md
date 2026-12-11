@@ -6,6 +6,22 @@
 
 本目录的 `run.sh` 是操作入口，`run.py` 提供默认参数，`stress_decode.py` 实现调度，`report.py` 生成报告，`tests/` 保存离线检查。
 
+## 首次运行
+
+按[公共工具与依赖源码步骤](../../docs/setup.md#公共工具与依赖源码)取得官方依赖目录后，从仓库根目录获取视频。此官方下载命令不带模型参数，只准备视频、图片与类别数据；解码 Demo 无需下载 bmodel：
+
+```bash
+bash third_party/sophon-demo/sample/YOLOv8_plus_det/scripts/download.sh
+bash demos/decode/run.sh \
+  --device 0 \
+  --warmup 5 --duration 20 --window 10 --measure-only \
+  --output data/results/decode
+```
+
+官方样片是 H.264、1920×1080、24 FPS。未指定输入文件时，入口默认按这份样片的 24 FPS 配置，完成后打开终端打印目录中的 `report.md`，查看一路的解码帧数和窗口 FPS。
+
+已经通过 `scripts/prepare.sh` 准备过官方资源时，可跳过下载。未指定 `--input` 时直接使用官方示例；若默认路径没有视频，按[资源说明](../../data/README.md#官方资源)核对样例目录。
+
 ## 依赖与输入
 
 先完成[环境准备](../../docs/setup.md)。需要 Python 3.9+、SOPHON FFmpeg/ffprobe，以及可见的 BM1684X 设备；系统软件 FFmpeg 不能代替带 `h264_bm` / `hevc_bm` 的硬件版本。
@@ -18,22 +34,7 @@
 | 多个输入 | `--inputs-file` 指定本地清单，每行一个不同路径或 RTSP URL。相对路径基于清单目录。 |
 | 模型 | 无需 bmodel 或类别文件。 |
 
-默认示例为 `third_party/sophon-demo/sample/YOLOv8_plus_det/datasets/test_car_person_1080P.mp4`，由 [SOPHON 官方脚本](https://github.com/sophgo/sophon-demo/blob/release/sample/YOLOv8_plus_det/scripts/download.sh)提供。完整清单、获取命令和下载中断后的恢复步骤见[资源说明](../../data/README.md#官方资源)。自有视频和实时地址清单留在 `data/inputs/`。
-
-## 首次运行
-
-按[公共工具与依赖源码步骤](../../docs/setup.md#公共工具与依赖源码)取得官方依赖目录后，从仓库根目录获取视频。此官方下载命令不带模型参数，只准备视频、图片与类别数据；解码 Demo 无需下载 bmodel：
-
-```bash
-bash third_party/sophon-demo/sample/YOLOv8_plus_det/scripts/download.sh
-bash demos/decode/run.sh \
-  --device 0 \
-  --codec h264 --target-fps 25 --steps 1 \
-  --warmup 5 --duration 20 --window 10 --measure-only \
-  --output data/results/decode
-```
-
-已经通过 `scripts/prepare.sh` 准备过官方资源时，可跳过下载。未指定 `--input` 时直接使用官方示例；已下载部分文件但视频缺失时，按[资源说明](../../data/README.md#官方资源)单独补齐，不必重新下载整个数据集。
+默认示例为 `third_party/sophon-demo/sample/YOLOv8_plus_det/datasets/test_car_person_1080P.mp4`，由 [SOPHON 官方脚本](https://github.com/sophgo/sophon-demo/blob/release/sample/YOLOv8_plus_det/scripts/download.sh)提供。素材清单和获取命令见[资源说明](../../data/README.md#官方资源)。自有视频和实时地址清单留在 `data/inputs/`。
 
 `--steps 1,2,4` 按顺序启动不同路数。每路独立打开同一个文件，程序不会复制视频文件本身。自有视频需满足上表格式，例如：
 
@@ -95,10 +96,24 @@ data/results/decode/<run-id>/
 
 窗口配置为 60 秒；总平均按各窗口实际时长加权计算。两次均只记录性能，没有应用 FPS 验收条件。749.94 FPS 接近 30 路输入帧率之和，但最差窗口仍低于 25 FPS；790.01 FPS 是不限速的离线解码吞吐，两者都不包含推理。
 
-本次整理后未重新上板执行；替换素材、编码参数或链路后，应重新运行并查看 `report.md`、`summary.json` 的逐路结果。初次运行先确认 `run_state.json` 正常完成、报告中没有失败或停滞；单看进程退出或总 FPS 不足以判断每路稳定性。
+2026-12-11 已用官方 1080p24 样片完成单卡一路、正式 20 秒的开发板复测，见[交付检查记录](../../docs/demo-delivery-review.md)。替换素材、编码参数或链路后，应重新运行并查看 `report.md`、`summary.json` 的逐路结果。初次运行先确认 `run_state.json` 正常完成、报告中没有失败或停滞；单看进程退出或总 FPS 不足以判断每路稳定性。
 
 ## 指标与限制
 
 窗口 FPS 是完成帧数增量除以实际窗口时间。总平均和最差逐路窗口应分开看；`measured` 表示完成记录，并不表示达到某个业务帧率。
 
 本地重复文件不等同于独立相机输入。文件循环、实时源中断、解码器内部缓冲和源端丢帧需要单独检查；日志为空不能证明端到端没有丢帧。完整指标定义见[指标说明](../../docs/metrics.md)。
+
+
+## 拿到解码帧以后
+
+需要输出视频文件时，用[编码与回读](../../examples/video/README.md)比较提交帧数和成品帧数。需要逐帧检测框时，用[独立 YOLOv8](../yolov8/README.md)。
+
+## 随仓街景的单路基线
+
+```bash
+bash demos/decode/run.sh --device 0 --steps 1 --input data/showcase/mckinney-2026.mp4 \
+  --target-fps 24 --min-fps 24 --warmup 3 --duration 20 --window 5
+```
+
+2026-12-11，单张 BM1684X、一路本地 H.264 1920×1080、24 FPS、循环读取，无模型。正式 20.023 秒，平均 24.27 解码 FPS，最慢窗口 24.16 FPS。此入口按进程进度计数，短窗口数值会受采样边界影响。运行 `20261211_150431_134960` 的 `streams.csv` 可复算。[素材与校验值](../../data/showcase/README.md)

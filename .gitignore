@@ -1,5 +1,6 @@
 # Local copy of the official SOPHON demo repository.
 third_party/sophon-demo/
+third_party/sophon-sail/
 
 # Local SOPHON SDK deb packages.
 sophon-debs-*/
@@ -16,6 +17,7 @@ results/
 outputs/
 build/
 *.mp4
+!/data/showcase/mckinney-2026.mp4
 *.avi
 *.mkv
 *.h264

@@ -2,11 +2,21 @@
 
 [仓库首页](../README.md) / [文档索引](README.md)
 
-以下操作面向 Linux ARM64 的 RK3588 主机与 BM1684X PCIe 设备。下方明确标注的 ADB、SSH 连接命令在电脑终端执行；连接成功后的 SDK 安装、构建和运行命令都在板端 Linux 执行。Windows 可用于编辑文件，以及使用 Python 运行两个 YOLO 入口的 `--dry-run` 查看命令计划；它不会启动硬件任务。
+以下操作面向 Linux ARM64 的 RK3588 主机与 BM1684X PCIe 设备。串口工具、ADB 和 SSH 客户端在电脑上使用；连接成功后的 SDK 安装、构建和运行命令都在板端 Linux 执行。Windows 可用于编辑文件，以及使用 Python 运行两个 YOLO 入口的 `--dry-run` 查看命令计划；它不会启动硬件任务。
 
 ## 从电脑进入设备
 
-ADB 和 SSH 二选一即可。进入后终端提示符通常变为 `linaro@Rockchip:...$` 或 root 的 `#`；以 `id` 输出确认实际用户，不要只凭提示符判断权限。
+选择一种连接方式登录 RK3588。进入 Linux 后，在同一个板端终端完成后续操作。
+
+| 手头的连接 | 怎么进入板端终端 |
+| --- | --- |
+| 有维护串口线，或还不知道板端 IP | 用串口工具打开对应 COM 口，在 Linux 登录提示符下登录 |
+| 电脑已经能看到 ADB 设备 | 从电脑执行 `adb devices -l`，选中目标后进入 `adb shell` |
+| 已知板端 IP，且网络可达 | 从电脑通过 SSH 登录固件提供的用户 |
+
+### 使用维护串口
+
+连接 RK3588 主控的维护串口。在电脑的串口工具里选择实际端口。本项目配套 RK3588 设备使用 **1500000 波特率、8 数据位、无校验、1 停止位、无流控**。其他机型按其交付资料设置。等待 Linux 启动完成，按回车看到登录提示后使用设备账号登录。运行 `id` 确认当前用户，运行 `hostname -I` 可查板端 IP。后续可以继续用串口，也可以换到 SSH。
 
 ### 使用 ADB
 
@@ -66,15 +76,30 @@ test -w . && echo '仓库目录可写' || echo '当前用户不能写入仓库�
 
 构建和下载资源需要当前用户能写入仓库及相应子目录。如果仓库由 ADB 的 root 用户创建，而后改用 SSH 普通用户，请先检查权限；无写权限时由管理员为该仓库配置合适的目录所有者或写权限，再继续。
 
-首次使用且已安装 Git、当前用户可写入 `/userdata` 时执行：
+首次克隆时，请确认当前 GitHub 账号具有仓库读取权限。首次使用且已安装 Git、当前用户可写入 `/userdata` 时执行：
 
 ```bash
 cd /userdata
-git clone https://github.com/XingTunAI/bm1684x-ep-demos.git
+git -c http.version=HTTP/1.1 clone --depth 1 https://github.com/depthgo/bm1684x-ep-demos.git
 cd bm1684x-ep-demos
 ```
 
 新克隆的目录为 /userdata/bm1684x-ep-demos。已有样机可沿用原目录；复制后文命令时，将示例路径替换为实际部署路径。后续命令均在仓库根目录执行。仓库也支持其他可写路径，无需复制到固定位置。Git 取得本项目源码、文档和 `data/sdk/sophon-debs-0.5.1_LTS/` 中的 7 个 SDK 包；官方依赖源码、模型和测试视频需要按下文分别准备。刷写 rootfs 后也应重新检查系统内的驱动、SDK 和构建工具，即使 `/userdata` 中的文件仍在。
+
+### 克隆在认证或 TLS 阶段中断
+
+- 提示 `Invalid username or token` 时，先在电脑确认账号能读取该仓库；需要 HTTPS 身份验证时使用 Git 凭据管理器或有读取权限的 token。不要把 token 写进远程 URL。普通用户运行 git 即可。
+- 提示 `curl 16`、`HTTP/2 stream ...` 或 `GnuTLS recv error (-110)` 时，先复用上方的 HTTP/1.1 浅克隆命令。私有仓库仍需有效凭据。板端链路持续中断时，可在能访问 GitHub 的电脑取得源码并传给板子。
+- `prepare.sh` 的第 2 步下载的是另一个官方依赖。已有完整 `third_party/sophon-demo` 时直接复用，当前脚本浅克隆失败会重试。也可从电脑传入官方 checkout 或解包后的目录，只要保留 `sample/YOLOv8_plus_det/scripts/download.sh` 等源码。板端已有 `/userdata/sophon-demo` 时，可在仓库根目录执行以下命令复用它。
+
+```bash
+mkdir -p third_party
+test -d /userdata/sophon-demo/sample/YOLOv8_plus_det && \
+  { test -e third_party/sophon-demo || ln -s /userdata/sophon-demo third_party/sophon-demo; }
+bash scripts/prepare.sh
+```
+
+如果下载模型时中断，请查末尾列出的具体缺失文件。上游下载程序会跳过已存在的资源目录；重新运行本仓库的 prepare.sh 会单独补齐缺失或为空的视频、类别文件和默认 YOLOv8s 模型。
 
 ## 更新已有仓库
 
@@ -92,7 +117,7 @@ bash demos/hdmi_wall/build.sh
 
 按硬件和官方 SDK 版本准备驱动、libsophon、SOPHON FFmpeg/OpenCV 及相应开发文件。C++ 程序需要 `bmruntime_interface.h`、`bmcv_api_ext.h`、`bmlib_runtime.h` 等头文件。
 
-需要 CMake 3.13+、C++11 编译器、Make、pkg-config、Git 和 Python 3.9+。视频墙另需 Linux 图形桌面与系统 ffplay。
+需要 CMake 3.13+、C++11 编译器、Make、pkg-config、Git 和 Python 3.9+。通过 HDMI 输出视频墙时还需板端图形桌面与系统 ffplay；浏览器预览使用 Python Pillow。
 
 本仓库在 `data/sdk/sophon-debs-0.5.1_LTS/` 中提供下列 SDK 安装包。使用前确认适用于当前主机、内核及硬件；其他版本通过所用模组或 SDK 对应的算能技术支持渠道取得。已安装匹配 SDK 的系统可直接进入下方检查。
 
@@ -155,7 +180,7 @@ test -x /usr/bin/ffplay && echo 'ffplay: OK'
 printf 'DISPLAY=%s\n' "$DISPLAY"
 ```
 
-应能看到 `ffplay: OK` 和有效的 `DISPLAY`。仅有 ADB、SSH 终端或只设置一个 `DISPLAY` 字符串，不代表播放器已获得桌面访问权限。SSH 中的 `DISPLAY=localhost:11.0` 一类地址表示 X11 转发；改为板端 `:0` 后仍需匹配的认证文件，当前用户的 `.Xauthority` 不一定适用于 LightDM 登录界面。具体启动和排查见 [通过 ADB 或 SSH 运行到 HDMI](../demos/hdmi_wall/docs/display.md)。
+应能看到 `ffplay: OK` 和有效的 `DISPLAY`。仅有串口、ADB、SSH 终端或只设置一个 `DISPLAY` 字符串，不代表播放器已获得桌面访问权限。SSH 中的 `DISPLAY=localhost:11.0` 一类地址表示 X11 转发；改为板端 `:0` 后仍需匹配的认证文件，当前用户的 `.Xauthority` 不一定适用于 LightDM 登录界面。具体启动和排查见 [通过 ADB 或 SSH 运行到 HDMI](../demos/hdmi_wall/docs/display.md)。
 
 ## 官方依赖与模型
 
@@ -199,6 +224,8 @@ test -d third_party/sophon-demo/sample/YOLO26 && \
 
 ### YOLOv8 一键流程
 
+只演示仓库内的 2026 街景时，执行 `bash scripts/prepare.sh --showcase`。该模式只补齐类别文件与默认模型；不下载官方样片或图像数据集。官方示例仍可使用下面的完整准备流程。
+
 需要一次完成公共工具、源码、YOLOv8 模型和数据准备时，可用以下命令代替上述手动步骤：
 
 ```bash
@@ -239,7 +266,7 @@ ffprobe -v error -select_streams v:0 \
   -show_entries format=duration -of json data/inputs/input.mp4
 ```
 
-每个 demo 的输入约束不同，运行前以其 README 为准。特别是本板官方车辆素材为 1080p24，普通 YOLOv8 主入口固定要求 1080p25，需显式指定兼容的本地文件；HDMI 按其自身输入规则运行。模型必须面向 BM1684X，且 batch、输入布局、输出格式、类别顺序与程序相符。
+每个 demo 的输入约束不同，运行前以其 README 为准。特别是本板官方车辆素材为 1080p24，独立 YOLOv8 检测按视频元数据设置帧率。独立解码压测若显式指定目标帧率，应与输入匹配。模型必须面向 BM1684X，且 batch、输入布局、输出格式、类别顺序与程序相符。
 
 Windows 编辑的 Shell 脚本应使用 LF 换行后再在 Linux 执行。默认在各 demo 的 `build/` 生成程序；源码更新后重新构建对应 demo。
 

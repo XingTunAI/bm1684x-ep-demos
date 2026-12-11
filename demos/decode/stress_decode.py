@@ -111,7 +111,7 @@ def probe_json(output):
     return json.loads(clean)
 
 
-def preflight(a):
+def preflight(a, *, use_source_fps=False):
     version = capture([a.ffmpeg, '-version'])
     decoders = capture([a.ffmpeg, '-decoders'])
     if a.codec + '_bm' not in decoders:
@@ -137,6 +137,10 @@ def preflight(a):
             fps = float(Fraction(rate))
         except (ValueError, ZeroDivisionError):
             raise RuntimeError('Unknown input frame rate; verify source before testing')
+        if not math.isfinite(fps) or fps <= 0:
+            raise RuntimeError('Input frame rate must be positive and finite: ' + source)
+        if use_source_fps and not metadata:
+            a.target_fps = fps
         if (meta.get('width'), meta.get('height')) != (1920, 1080):
             raise RuntimeError('Input must be 1920x1080: ' + source)
         if meta.get('codec_name') != a.codec or abs(fps - a.target_fps) > 0.05:

@@ -14,5 +14,7 @@ if __name__ == '__main__':
     defaults = ['--device', '0', '--steps', '1', '--warmup', '60',
                 '--duration', '120', '--window', '60']
     if not any(x.split('=')[0] in ('--input', '--inputs-file') for x in supplied):
+        # The official sample is 1080p24. Explicit options below override these defaults.
+        defaults += ['--target-fps', '24', '--min-fps', '24']
         defaults += ['--input', 'third_party/sophon-demo/sample/YOLOv8_plus_det/datasets/test_car_person_1080P.mp4']
     raise SystemExit(main(defaults + supplied))

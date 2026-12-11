@@ -20,6 +20,7 @@
 // Define USE_OPENCV for enabling OPENCV related funtions in bm_wrapper.hpp
 #define USE_OPENCV 1
 #include "bm_wrapper.hpp"
+#include <algorithm>
 #define DEBUG 0
 
 struct YoloV8Box {
@@ -126,7 +127,7 @@ public:
         if (ifs.is_open()) {
             std::string line;
             while (std::getline(ifs, line)) {
-                line = line.substr(0, line.length() - 1);
+                if (!line.empty() && line.back() == '\r') line.pop_back();
                 m_class_names.push_back(line);
             }
         }
@@ -208,6 +209,10 @@ public:
         bm_dev_free(handle);
     };
     int Detect(const std::vector<bm_image>& images, std::vector<YoloV8BoxVec>& boxes, bool readback = true);
+    int class_index(const std::string& name) const {
+        auto it = std::find(m_class_names.begin(), m_class_names.end(), name);
+        return it == m_class_names.end() ? -1 : static_cast<int>(it - m_class_names.begin());
+    }
     void draw_result(cv::Mat& img, YoloV8BoxVec& result);
 };
 

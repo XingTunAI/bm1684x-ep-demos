@@ -2,7 +2,7 @@
 
 [仓库首页](../README.md) · [历史调查与验证](archive/README.md)
 
-后续开发与板测按[EP 优化与 Demo 补全计划](ep-optimization-plan.md)查看优先级、依赖和验收方法。
+第一次拿到板子，可从[单卡演示或 SDK 入门](../README.md#第一次拿到设备)选一条路径。此页用于按问题查资料。
 
 ## 准备与运行
 
@@ -14,6 +14,9 @@
 | 下载模型与素材、查找输出位置 | [数据与资源](../data/README.md) |
 | 选择路数、看实际画面与流畅度 | [4 / 8 / 16 / 24 / 32 路效果](../demos/hdmi_wall/docs/layouts.md) |
 | 运行多卡视频墙与当前优化配置 | [HDMI 入口](../demos/hdmi_wall/README.md)、[线性解码与素材](../demos/hdmi_wall/docs/linear-materials.md) |
+| 把视频编码为可播放的 MP4 | [H.264 / H.265 编码与回读](../examples/video/README.md) |
+| 确认生成式模型需要哪些资源 | [LLM 文本问答](../demos/llm/README.md) · [VLM 单图问答](../demos/vlm/README.md) |
+| 同卡或分卡运行大小模型 | [按检测结果触发大模型](../demos/cascade/README.md) |
 | 运行其他 Demo | [YOLOv8](../demos/yolov8/README.md)、[YOLO26](../demos/yolo26/README.md)、[硬件解码](../demos/decode/README.md) |
 | 不出画面、设备或进程异常 | [显示排错](../demos/hdmi_wall/docs/display.md)、[多设备运行](../demos/hdmi_wall/docs/multi-device.md) |
 
@@ -30,6 +33,8 @@
 | 核对公式与硬件规格 | [计算流程](performance-calculations.md)、[卡的参数说明](card-performance-explained.md) |
 
 ## 维护约定
+
+开发和板测人员可查[交付检查记录](demo-delivery-review.md)与[后续优化计划](ep-optimization-plan.md)。
 
 运行入口与模块测试放在对应 Demo；共享定义和跨模块调查放在 `docs/`。常用诊断入口与历史实验的用途分别在诊断 README 和脚本清单说明。
 

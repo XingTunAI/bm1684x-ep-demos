@@ -1,6 +1,7 @@
 // One independent decode/analysis pipeline per process; encoding is optional.
 #include "yolov8_det.hpp"
 #include "json.hpp"
+#include "snapshot.hpp"
 #include <chrono>
 #include <csignal>
 #include <cmath>
@@ -33,13 +34,13 @@ int main(int argc, char** argv) {
     cv::CommandLineParser args(argc, argv,
         "{help h||}{input||local video}{bmodel||model}{classnames||names}"
         "{device|0|device ID}{output||existing unique output directory}"
-        "{mode|encode|analysis or encode}"
+        "{mode|encode|analysis or encode}{snapshot_class||save the first class match above 0.5 per stream}"
         "{image_path|bgr|bgr baseline, yuv, or device-bgr}"
         "{transfer_lock||optional per-run output transfer gate file}"
         "{output_buffer|baseline|baseline or reuse}"
         "{score_gate|off|off or on}{score_gate_model||auxiliary ReduceMax model}"
         "{gate_merge_budget_kib|64|extra bytes allowed for merged reads, KiB}"
-        "{fps|25|source/analysis/output target FPS}{bitrate|4000|output kbps}"
+        "{fps|25|source/analysis/output target FPS}{bitrate|4000|output kbps}{output_codec|h264|h264 or hevc}"
         "{conf|0.25|confidence}{nms|0.7|NMS}");
     if (args.has("help")) { args.printMessage(); return 0; }
     try {
@@ -66,6 +67,11 @@ int main(int argc, char** argv) {
         if (access((output + "/output.mp4").c_str(), F_OK) == 0)
             throw std::runtime_error("Refusing to overwrite existing video");
         YoloV8_det net(model, names, device, args.get<float>("conf"), args.get<float>("nms"));
+        const auto snapshot_class = args.get<std::string>("snapshot_class");
+        const int snapshot_id = net.class_index(snapshot_class);
+        if (!snapshot_class.empty() && snapshot_id < 0)
+            throw std::runtime_error("Unknown snapshot class: " + snapshot_class);
+        bool snapshot_saved = false;
         const auto output_buffer = args.get<std::string>("output_buffer");
         if (output_buffer != "baseline" && output_buffer != "reuse") throw std::runtime_error("Invalid output_buffer");
         net.reuse_output_buffers = output_buffer == "reuse";
@@ -89,8 +95,12 @@ int main(int argc, char** argv) {
         if (width != 1920 || height != 1080 || std::abs(cap.get(cv::CAP_PROP_FPS) - fps) > 0.05)
             throw std::runtime_error("Video must match 1920x1080 and target FPS");
         cv::VideoWriter writer;
+        const auto codec = args.get<std::string>("output_codec");
+        if (codec != "h264" && codec != "hevc") throw std::runtime_error("Invalid output codec");
+        const auto fourcc = codec == "hevc" ? cv::VideoWriter::fourcc('h','v','c','1') :
+                                              cv::VideoWriter::fourcc('H','2','6','4');
         const std::string enc = "bitrate=" + std::to_string(bitrate) + ":gop_preset=2";
-        if (encode && !writer.open(output + "/output.mp4", cv::VideoWriter::fourcc('H','2','6','4'),
+        if (encode && !writer.open(output + "/output.mp4", fourcc,
                          fps, cv::Size(width, height), enc, true, device))
             throw std::runtime_error("Encoder open failed");
         std::ofstream detections(output + "/detections.jsonl");
@@ -151,6 +161,25 @@ int main(int argc, char** argv) {
             // Consume this frame's timestamps; avoid accumulating/erasing 4000 entries per stage.
             for (auto& item : net.m_ts->records_) item.second->clear();
             for (auto& item : net.m_ts->records_bs) item.second->clear();
+            json snapshot;
+            if (!snapshot_class.empty() && !snapshot_saved) {
+                const YoloV8Box* best = nullptr;
+                for (const auto& box : boxes[0]) {
+                    if (box.class_id == snapshot_id && box.score >= 0.5f && (!best || box.score > best->score))
+                        best = &box;
+                }
+                if (best) {
+                    const auto roi = snapshot_region(*best, width, height);
+                    save_device_jpeg(image, {0, 0, width, height}, output + "/snapshot.jpg");
+                    save_device_jpeg(image, roi, output + "/snapshot-roi.jpg");
+                    snapshot = {{"class", snapshot_class}, {"score", best->score},
+                                {"box_xyxy", {best->x1, best->y1, best->x2, best->y2}},
+                                {"roi_xywh", {roi.start_x, roi.start_y, roi.crop_w, roi.crop_h}},
+                                {"image", "snapshot.jpg"}, {"roi", "snapshot-roi.jpg"}};
+                    snapshot_saved = true;
+                }
+            }
+            const auto before_draw = Clock::now();
             if (encode) net.draw_result(mat, boxes[0]);
             const auto after_draw = Clock::now();
             if (encode) writer.write(mat); // Submission only; runner verifies video after close.
@@ -168,19 +197,20 @@ int main(int argc, char** argv) {
                            {"inference_submit_ms", net.inference_submit_ms},
                            {"inference_sync_ms", net.inference_sync_ms},
                            {"input_release_ms", net.input_release_ms},
-                           {"inference_submit_ms", net.inference_submit_ms},
-                           {"inference_sync_ms", net.inference_sync_ms},
-                           {"input_release_ms", net.input_release_ms},
                            {"output_allocation_ms", net.output_allocation_ms < 0 ? json(nullptr) : json(net.output_allocation_ms)},
                            {"output_copy_ms", net.output_copy_ms < 0 ? json(nullptr) : json(net.output_copy_ms)},
                            {"score_gate", gate}, {"score_gate_read_bytes", net.score_gate_metrics.total_bytes()},
                            {"score_gate_row_calls", net.score_gate_metrics.row_calls},
                            {"transfer_wait_ms", transfer_wait_ms}, {"output_transfer_ms", transfer_ms}, {"cpu_postprocess_ms", cpu_post_ms},
-                           {"draw_ms", encode ? json(ms(after_detect, after_draw)) : json(nullptr)},
+                           {"draw_ms", encode ? json(ms(before_draw, after_draw)) : json(nullptr)},
                            {"encode_submit_ms", encode ? json(ms(after_draw, after_write)) : json(nullptr)},
                            {"service_ms", ms(before_decode, after_write)},
                            {"schedule_lateness_ms", std::max(0.0, ms(due, before_decode))},
                            {"detections", list}};
+            if (!snapshot.is_null()) {
+                record["snapshot"] = snapshot;
+                record["snapshot_ms"] = ms(after_detect, before_draw);
+            }
             detections << record.dump() << '\n';
             ++frame;
             if (frame % 25 == 0) detections.flush();
@@ -191,14 +221,14 @@ int main(int argc, char** argv) {
         detections.close();
         std::ofstream summary(output + "/worker_summary.json");
         summary << json({{"frames_analyzed", frame}, {"frames_submitted", encode ? frame : 0},
-                         {"mode", mode},
+                         {"mode", mode}, {"snapshot_class", snapshot_class}, {"snapshot_saved", snapshot_saved},
                          {"image_path", image_path}, {"output_buffer", output_buffer},
                          {"score_gate", gate}, {"gate_merge_budget_kib", merge},
                          {"host_output_allocations", net.host_output_allocations},
                          {"device_output_allocations", net.device_output_allocations},
                          {"output_copy_bytes", net.output_copy_bytes},
                          {"device", device}, {"bitrate_kbps", bitrate},
-                         {"target_fps", fps}, {"shutdown", "signal"}}).dump(2);
+                         {"output_codec", encode ? json(codec) : json(nullptr)}, {"target_fps", fps}, {"shutdown", "signal"}}).dump(2);
         if (!summary) throw std::runtime_error("Cannot save worker summary");
         return 0;
     } catch (const std::exception& e) {

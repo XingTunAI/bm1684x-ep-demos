@@ -61,6 +61,10 @@ def arguments(model, argv=None):
         raise ValueError('Unsupported model family: ' + model)
     parser.set_defaults(model=model)
     if model == 'yolov8':
+        parser.add_argument('--output-codec', choices=('h264', 'hevc'), default='h264', help='Codec for --mode encode (default: h264)')
+        parser.add_argument('--snapshot-class', help='Save one full-frame JPEG and one crop for the first matching class per stream (score >= 0.5)')
+        parser.add_argument('--mode', choices=('analysis', 'encode'), default='analysis',
+                            help='Save detections only (analysis) or also write an annotated MP4 per stream (encode)')
         parser.add_argument('--output-buffer', choices=('baseline', 'reuse'), default='baseline')
         parser.add_argument('--score-gate', choices=('off', 'on'), default='off')
         parser.add_argument('--score-gate-model', type=repo_path, default=ROOT / 'data/models/score_gate/score_gate_reducemax_f32.bmodel')
@@ -71,13 +75,15 @@ def arguments(model, argv=None):
                         help='Warmup seconds per card (default: 5)')
     parser.add_argument('--streams', type=int, default=1, help='Independent input streams per card, 1..32 (default: 1)')
     parser.add_argument('--input', help='Local video; defaults to the selected family official example. '
-                        + ('YOLOv8 currently requires 1920x1080 H.264 at 25 FPS. ' if model == 'yolov8' else '')
+                        + ('YOLOv8 currently requires 1920x1080 H.264 with a valid frame rate. ' if model == 'yolov8' else '')
                         + 'Relative paths use the repository root')
     parser.add_argument('--bmodel', help='Override the selected family official B1 model')
     parser.add_argument('--classnames', help='Override the selected family class names file')
     parser.add_argument('--output', default='data/results/' + model, help='Parent directory for unique runs (default: data/results/' + model + ')')
     parser.add_argument('--dry-run', action='store_true', help='Print the plan without checking files, creating directories or starting processes')
     args = parser.parse_args(argv)
+    if model == 'yolov8' and args.output_codec == 'hevc' and args.mode != 'encode':
+        parser.error('--output-codec hevc requires --mode encode')
     if not 1 <= args.streams <= 32:
         parser.error('--streams must be in 1..32')
     if not math.isfinite(args.duration + args.warmup + STARTUP_ALLOWANCE + FINALIZE_ALLOWANCE):
@@ -118,7 +124,7 @@ def build_plan(args, run_id=None):
         'backend': ('YOLOv8 warmup starts after worker processes are launched. Model initialization '
                     'uses warmup time and can extend into the measurement window.' if args.model == 'yolov8' else
                     'YOLO26 initializes its stream workers before starting warmup and measurement.'),
-        'fps_policy': ('YOLOv8 backend retains its source validation and target FPS; no frame conversion or sampling is requested.'
+        'fps_policy': ('YOLOv8 validates the input format and paces detection at its probed frame rate.'
                        if args.model == 'yolov8' else 'YOLO26 paces local input using source metadata FPS; no sampling is requested.'),
     }
     plan = {
@@ -137,11 +143,15 @@ def build_plan(args, run_id=None):
                   '--device', str(device), '--warmup', str(args.warmup), '--duration', str(args.duration),
                   '--window', str(timing['window_seconds']), '--output', str(output)]
         if args.model == 'yolov8':
-            command = [sys.executable, str(runner), '--mode', 'analysis', '--measure-only',
+            command = [sys.executable, str(runner), '--mode', args.mode, '--measure-only', '--source-fps',
                        '--steps', str(args.streams), '--app', str(executable),
                        '--output-buffer', args.output_buffer, '--score-gate', args.score_gate,
                        '--score-gate-model', str(args.score_gate_model),
                        '--gate-merge-budget-kib', str(args.gate_merge_budget_kib)] + common
+            if args.output_codec != 'h264':
+                command.extend(['--output-codec', args.output_codec])
+            if args.snapshot_class:
+                command.extend(['--snapshot-class', args.snapshot_class])
         else:
             command = [str(executable), '--streams', str(args.streams), '--image-path', 'bgr',
                        '--pace-fps', '0', '--local-eof', 'loop'] + common

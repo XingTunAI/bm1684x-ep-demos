@@ -1,0 +1,626 @@
+{
+  "platform": "RK3588, BM1684X PCIe x2, 16 GiB DDR each",
+  "date": "2026-12-11",
+  "sdk": "libsophon 0.5.1, media 0.14.0",
+  "video": "mckinney-2026.mp4",
+  "yolov8": {
+    "20261211T065939_b0bc9f5b0678": {
+      "kind": "local_file_decode_analysis_encode",
+      "frames": 300,
+      "measured_seconds": 32.028531276999274,
+      "fps": 8.429983806153976,
+      "status": "measured",
+      "worst": 8.092828215749565,
+      "service_p95_ms": 185.146145,
+      "snapshot_frame": null
+    },
+    "20261211T070314_453e1dfde8a3": {
+      "kind": "local_file_decode_analysis",
+      "frames": 589,
+      "measured_seconds": 20.021983140002703,
+      "fps": 23.7738687857039,
+      "status": "measured",
+      "worst": 23.572700368439733,
+      "service_p95_ms": 58.779799,
+      "snapshot_frame": null
+    },
+    "20261211T070339_8cb7720b139c": {
+      "kind": "local_file_decode_analysis",
+      "frames": 204,
+      "measured_seconds": 6.007257324992679,
+      "fps": 23.1386791808805,
+      "status": "measured",
+      "worst": 23.1386791808805,
+      "service_p95_ms": 60.427162,
+      "snapshot_frame": null
+    },
+    "20261211T070518_c93032c7b779": {
+      "kind": "local_file_decode_analysis_encode",
+      "frames": 167,
+      "measured_seconds": 32.03719586998341,
+      "fps": 4.588416557946279,
+      "status": "measured",
+      "worst": 4.577758856370279,
+      "service_p95_ms": 254.423011,
+      "snapshot_frame": null
+    },
+    "20261211T070611_2e405c304a76": {
+      "kind": "local_file_decode_analysis",
+      "frames": 422,
+      "measured_seconds": 15.027012248989195,
+      "fps": 23.757217608178493,
+      "status": "measured",
+      "worst": 23.757217608178493,
+      "service_p95_ms": 58.790298,
+      "snapshot_frame": 0
+    },
+    "20261211T070630_3f002a189db8": {
+      "kind": "local_file_decode_analysis",
+      "frames": 205,
+      "measured_seconds": 6.006448441010434,
+      "fps": 23.14179524974275,
+      "status": "measured",
+      "worst": 23.14179524974275,
+      "service_p95_ms": 61.01634,
+      "snapshot_frame": null
+    }
+  },
+  "sdk_examples": {
+    "device_info": {
+      "seconds": 0.0077,
+      "output": [
+        "devices=2",
+        "device=0 chip_id=0x1686",
+        "device=1 chip_id=0x1686"
+      ]
+    },
+    "memory": {
+      "seconds": 0.008,
+      "output": [
+        "device=0 verified_bytes=4096"
+      ]
+    },
+    "bmcv": {
+      "seconds": 0.0116,
+      "output": [
+        "verified ROI 128x128 -> 64x64, four stripes, 4096 pixels"
+      ]
+    },
+    "jpeg": {
+      "seconds": 0.0154,
+      "output": [
+        "Open /dev/bm-sophon0 successfully, device index = 0, jpu fd = 6, vpp fd = 6",
+        "encoded_bytes=1680 decoded=256x256 Y=48,192"
+      ]
+    },
+    "inference": {
+      "seconds": 0.2388,
+      "output": [
+        "open usercpu.so, init user_cpu_init ",
+        "network=yolov8s output=output0_Transpose_f32 shape=1x8400x84 first_byte=0"
+      ]
+    },
+    "sdk-h264": {
+      "seconds": 5.421,
+      "output": [
+        "vpu firmware addr: /opt/sophon/libsophon-current/lib/vpu_firmware/chagall_dec.bin",
+        "VERSION=0, REVISION=364638",
+        "maybe grab ends normally, retry count = 513",
+        "device=0 verified_frames=25 output=sdk-h264/clip.mp4",
+        "[line:115->~InternalBMCpuRegister]deconstructor function is called"
+      ]
+    },
+    "sdk-hevc": {
+      "seconds": 5.3641,
+      "output": [
+        "vpu firmware addr: /opt/sophon/libsophon-current/lib/vpu_firmware/chagall_dec.bin",
+        "VERSION=0, REVISION=364638",
+        "maybe grab ends normally, retry count = 513",
+        "device=0 verified_frames=25 output=sdk-hevc/clip.mp4",
+        "[line:115->~InternalBMCpuRegister]deconstructor function is called"
+      ]
+    }
+  },
+  "vlm": {
+    "vlm-aj2hctak": {
+      "question": "请用一句中文描述这张图中最显眼的景物。",
+      "device": 0,
+      "reviewer": "vlm",
+      "image": "mckinney-frame72.jpg",
+      "status": "reviewed",
+      "answer": "图中最显眼的景物是一辆红色的有轨电车。",
+      "model": "qwen2.5-vl-3b-instruct-awq_w4bf16_seq2048_bm1684x_1dev_20250428_143625.bmodel",
+      "process_elapsed_s": 28.5462,
+      "first_token_s": 3.382,
+      "tokens_per_s": 11.441
+    },
+    "vlm-l19wkg82": {
+      "question": "请用一句中文描述这张图中最显眼的景物。",
+      "device": 0,
+      "reviewer": "vlm",
+      "image": "datong-2025.jpg",
+      "status": "reviewed",
+      "answer": "图中最显眼的景物是远处的山脉。",
+      "model": "qwen2.5-vl-3b-instruct-awq_w4bf16_seq2048_bm1684x_1dev_20250428_143625.bmodel",
+      "process_elapsed_s": 28.0554,
+      "first_token_s": 3.269,
+      "tokens_per_s": 12.262
+    }
+  },
+  "llm": {
+    "llm-5tlnywz4": {
+      "question": "用中文写四句话，介绍北京的春夏秋冬。",
+      "device": 1,
+      "reviewer": "llm",
+      "status": "reported",
+      "answer": "北京，四季如画，春意盎然，夏意浓烈，秋意萧瑟，冬意沉静。春天，万物复苏，绿意盎然，夏日炎炎，秋风送爽，冬日银装。",
+      "model": "qwen2.5-1.5b_int4_seq512_1dev.bmodel",
+      "process_elapsed_s": 5.7972,
+      "first_token_s": 0.238019,
+      "tokens_per_s": 30.24242
+    },
+    "llm-o6qcews9": {
+      "question": "用中文写四句话，介绍北京的春夏秋冬。",
+      "device": 0,
+      "reviewer": "llm",
+      "status": "reported",
+      "answer": "北京，四季如画，春意盎然，夏意浓烈，秋意萧瑟，冬意沉静。春天，万物复苏，绿意盎然，夏日炎炎，秋风送爽，冬日银装。",
+      "model": "qwen2.5-1.5b_int4_seq512_1dev.bmodel",
+      "process_elapsed_s": 8.9205,
+      "first_token_s": 0.210101,
+      "tokens_per_s": 27.296184
+    }
+  },
+  "cascade": {
+    "event-l6lrnwe1": {
+      "status": "reviewed",
+      "detector_device": 0,
+      "review_device": 1,
+      "target": "bus",
+      "reviewer": "vlm",
+      "min_score": 0.5,
+      "source": "mckinney-frame72.jpg",
+      "image_sha256": "622571775618e89ae329aac10ffd712fe0e993bf55e5a0319f33cd8f6f8c72fb",
+      "matches": [
+        {
+          "bbox": [
+            0.0,
+            233.0,
+            394.0,
+            192.0
+          ],
+          "category_id": 5,
+          "score": 0.7841796875
+        }
+      ],
+      "question": "图中是否能看到 bus？请简短描述你实际看到的内容。",
+      "answer": "是的，图中可以看到一辆红色的有轨电车。",
+      "model": "qwen2.5-vl-3b-instruct-awq_w4bf16_seq2048_bm1684x_1dev_20250428_143625.bmodel",
+      "process_elapsed_s": 19.4794,
+      "first_token_s": 3.009,
+      "tokens_per_s": 11.524
+    },
+    "event-oobk97vf": {
+      "status": "reported",
+      "detector_device": 0,
+      "review_device": 1,
+      "target": "bus",
+      "reviewer": "llm",
+      "min_score": 0.5,
+      "source": "mckinney-frame72.jpg",
+      "image_sha256": "622571775618e89ae329aac10ffd712fe0e993bf55e5a0319f33cd8f6f8c72fb",
+      "matches": [
+        {
+          "bbox": [
+            0.0,
+            233.0,
+            394.0,
+            192.0
+          ],
+          "category_id": 5,
+          "score": 0.7841796875
+        }
+      ],
+      "question": "检测器报告：类别 bus，数量 1，最高置信度 0.78。请用一句中文转述，仅使用给定事实。",
+      "answer": "检测器报告：类别为 bus，数量为 1，最高置信度为 0.78。",
+      "model": "qwen2.5-1.5b_int4_seq512_1dev.bmodel",
+      "process_elapsed_s": 4.7418,
+      "first_token_s": 0.24604,
+      "tokens_per_s": 30.703139
+    },
+    "event-tqvndyc2": {
+      "status": "reviewed",
+      "detector_device": 0,
+      "review_device": 0,
+      "target": "bus",
+      "reviewer": "vlm",
+      "min_score": 0.5,
+      "source": "mckinney-frame72.jpg",
+      "image_sha256": "622571775618e89ae329aac10ffd712fe0e993bf55e5a0319f33cd8f6f8c72fb",
+      "matches": [
+        {
+          "bbox": [
+            0.0,
+            233.0,
+            394.0,
+            192.0
+          ],
+          "category_id": 5,
+          "score": 0.7841796875
+        }
+      ],
+      "question": "图中是否能看到 bus？请简短描述你实际看到的内容。",
+      "answer": "是的，图中可以看到一辆红色的有轨电车。",
+      "model": "qwen2.5-vl-3b-instruct-awq_w4bf16_seq2048_bm1684x_1dev_20250428_143625.bmodel",
+      "process_elapsed_s": 28.1431,
+      "first_token_s": 3.442,
+      "tokens_per_s": 11.53
+    }
+  },
+  "llm_device_memory_mb": {
+    "initial": 78,
+    "sampled_max": 1394,
+    "after": 78,
+    "sampling_interval": "0.5 s sleep plus bm-smi command duration"
+  },
+  "vlm_device_memory_mb": {
+    "initial": 78,
+    "sampled_max": 4104,
+    "after": 78,
+    "sampling_interval": "0.5 s sleep plus bm-smi command duration"
+  },
+  "yolov8_hevc_with_snapshot": {
+    "streams": 1,
+    "status": "measured",
+    "reason": {
+      "outputs_ok": true,
+      "fps_acceptance_applied": false,
+      "schedule_acceptance_applied": false
+    },
+    "kind": "local_file_decode_analysis_encode",
+    "algorithm_fps": [
+      [
+        4.294218048387249
+      ],
+      [
+        4.394217413340965
+      ]
+    ],
+    "end_to_end_latency": null,
+    "decoder_drops": null,
+    "windows": [
+      {
+        "seconds": 10.01346450400888,
+        "fps": [
+          4.294218048387249
+        ]
+      },
+      {
+        "seconds": 10.013159536989406,
+        "fps": [
+          4.394217413340965
+        ]
+      }
+    ],
+    "measured_seconds": 20.026624040998286,
+    "measure_start_monotonic": 194540.439202146,
+    "measure_end_monotonic": 194560.465826187,
+    "min_stream_window_fps": 4.294218048387249,
+    "measure_only": true,
+    "exit_codes_after_cleanup": [
+      0
+    ],
+    "fps_status": "not_evaluated",
+    "fps_semantics": "analysis result produced and VideoWriter.write returned; encoded completeness checked after close",
+    "outputs": [
+      {
+        "stream": "stream_00",
+        "ok": true,
+        "analyzed_frames": 98,
+        "result_records": 98,
+        "verified_encoded_frames": 98,
+        "video": {
+          "codec_name": "hevc",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "24/1",
+          "nb_read_frames": "98"
+        },
+        "service_p95_ms": 267.505579,
+        "max_schedule_lateness_ms": 18338.464235,
+        "mean_stage_ms": {
+          "decode_ms": 59.86735402298852,
+          "analysis_ms": 65.8756434367816,
+          "image_bridge_ms": 19.3213784367816,
+          "preprocess_ms": 1.6826091954022993,
+          "inference_ms": 2.9994367816091962,
+          "inference_submit_ms": 0.2042676896551725,
+          "inference_sync_ms": 2.7885702873563223,
+          "input_release_ms": 0.0,
+          "postprocess_ms": 41.85302298850578,
+          "output_allocation_ms": 0.0064646321839080464,
+          "output_copy_ms": 39.418342160919536,
+          "transfer_wait_ms": 0.0027586206896551744,
+          "output_transfer_ms": 39.43132183908047,
+          "cpu_postprocess_ms": 2.3272643678160922,
+          "draw_ms": 11.389510770114944,
+          "encode_submit_ms": 92.01429333333334
+        },
+        "buffer_management": {
+          "output_buffer": "baseline",
+          "host_output_allocations": 98,
+          "device_output_allocations": 98,
+          "output_copy_bytes": 276595200
+        },
+        "snapshot_frame": 0
+      }
+    ]
+  },
+  "single_decode": {
+    "streams": "1",
+    "stream_id": "0",
+    "average_fps": "24.272572482192484",
+    "minimum_window_fps": "24.1620750862335",
+    "threshold_fps": "",
+    "below_threshold_windows": "",
+    "measured_window_seconds": "20.02259959699586",
+    "fps_ok": ""
+  },
+  "yolo26_fp32": {
+    "stream_id": "0",
+    "decoded": "552",
+    "completed": "552",
+    "decoded_measured": "480",
+    "completed_measured": "480",
+    "decoded_fps": "24",
+    "completed_fps": "24",
+    "queue_mean_ms": "0.0012876312499999973",
+    "queue_p95_ms": "0.002334",
+    "pipeline_p95_ms": "33.360285000000005",
+    "schedule_lateness_max_ms": "301.487928",
+    "source_ended": "0",
+    "error": ""
+  },
+  "dual_web": {
+    "latest_5": {
+      "run_id": "20261211T070653Z-c7a36808",
+      "duration_s": 25,
+      "warmup_s": 3,
+      "cards": [
+        {
+          "stream_id": "0",
+          "decoded": "672",
+          "completed": "138",
+          "decoded_measured": "600",
+          "completed_measured": "123",
+          "decoded_fps": "24",
+          "completed_fps": "4.92",
+          "queue_mean_ms": "21.26046299186992",
+          "queue_p95_ms": "40.550917999999996",
+          "pipeline_p95_ms": "104.665066",
+          "schedule_lateness_max_ms": "245.334175",
+          "source_ended": "0",
+          "error": "",
+          "policy_drops": "534",
+          "dropped_overwrite": "523",
+          "dropped_stale": "10",
+          "dropped_shutdown": "1",
+          "queue_high_watermark": "1",
+          "frame_age_p95_ms": "99.096463",
+          "source_age_p95_ms": "108.79193500000001"
+        },
+        {
+          "stream_id": "0",
+          "decoded": "672",
+          "completed": "139",
+          "decoded_measured": "600",
+          "completed_measured": "124",
+          "decoded_fps": "24",
+          "completed_fps": "4.96",
+          "queue_mean_ms": "21.892236",
+          "queue_p95_ms": "40.477876",
+          "pipeline_p95_ms": "98.670497",
+          "schedule_lateness_max_ms": "228.081253",
+          "source_ended": "0",
+          "error": "",
+          "policy_drops": "533",
+          "dropped_overwrite": "528",
+          "dropped_stale": "4",
+          "dropped_shutdown": "1",
+          "queue_high_watermark": "1",
+          "frame_age_p95_ms": "94.01890999999999",
+          "source_age_p95_ms": "98.019042"
+        }
+      ]
+    },
+    "latest_uncapped": {
+      "run_id": "20261211T071502Z-efd131ed",
+      "duration_s": 25,
+      "warmup_s": 3,
+      "cards": [
+        {
+          "stream_id": "0",
+          "decoded": "672",
+          "completed": "651",
+          "decoded_measured": "600",
+          "completed_measured": "582",
+          "decoded_fps": "24",
+          "completed_fps": "23.28",
+          "queue_mean_ms": "5.82053196563573",
+          "queue_p95_ms": "22.270621000000002",
+          "pipeline_p95_ms": "65.765843",
+          "schedule_lateness_max_ms": "235.591399",
+          "source_ended": "0",
+          "error": "",
+          "policy_drops": "21",
+          "dropped_overwrite": "19",
+          "dropped_stale": "2",
+          "dropped_shutdown": "0",
+          "queue_high_watermark": "1",
+          "frame_age_p95_ms": "60.864377999999995",
+          "source_age_p95_ms": "63.76547000000001"
+        },
+        {
+          "stream_id": "0",
+          "decoded": "672",
+          "completed": "660",
+          "decoded_measured": "600",
+          "completed_measured": "589",
+          "decoded_fps": "24",
+          "completed_fps": "23.56",
+          "queue_mean_ms": "3.1492006095076404",
+          "queue_p95_ms": "16.177592",
+          "pipeline_p95_ms": "59.382391999999996",
+          "schedule_lateness_max_ms": "115.58761200000001",
+          "source_ended": "0",
+          "error": "",
+          "policy_drops": "12",
+          "dropped_overwrite": "12",
+          "dropped_stale": "0",
+          "dropped_shutdown": "0",
+          "queue_high_watermark": "1",
+          "frame_age_p95_ms": "55.686907",
+          "source_age_p95_ms": "57.949085999999994"
+        }
+      ]
+    },
+    "all_uncapped": {
+      "run_id": "20261211T071531Z-4e2a1ce4",
+      "duration_s": 25,
+      "warmup_s": 3,
+      "cards": [
+        {
+          "stream_id": "0",
+          "decoded": "672",
+          "completed": "672",
+          "decoded_measured": "600",
+          "completed_measured": "599",
+          "decoded_fps": "24",
+          "completed_fps": "23.96",
+          "queue_mean_ms": "0.0054990550918197",
+          "queue_p95_ms": "0.010501",
+          "pipeline_p95_ms": "62.444365000000005",
+          "schedule_lateness_max_ms": "294.249767",
+          "source_ended": "0",
+          "error": "",
+          "policy_drops": "0",
+          "dropped_overwrite": "0",
+          "dropped_stale": "0",
+          "dropped_shutdown": "0",
+          "queue_high_watermark": "0",
+          "frame_age_p95_ms": "58.48025",
+          "source_age_p95_ms": "279.602019"
+        },
+        {
+          "stream_id": "0",
+          "decoded": "672",
+          "completed": "672",
+          "decoded_measured": "600",
+          "completed_measured": "599",
+          "decoded_fps": "24",
+          "completed_fps": "23.96",
+          "queue_mean_ms": "0.006012656093489142",
+          "queue_p95_ms": "0.013125000000000001",
+          "pipeline_p95_ms": "57.401355",
+          "schedule_lateness_max_ms": "156.272772",
+          "source_ended": "0",
+          "error": "",
+          "policy_drops": "0",
+          "dropped_overwrite": "0",
+          "dropped_stale": "0",
+          "dropped_shutdown": "0",
+          "queue_high_watermark": "0",
+          "frame_age_p95_ms": "53.344489",
+          "source_age_p95_ms": "63.722346"
+        }
+      ]
+    }
+  },
+  "model_sha256": {
+    "yolov8s_int8_1b.bmodel": "b09b7c5bc0a8c18c67f839c33551ba35fa37748d10eafb6a8f9d41ee87f086b4",
+    "yolo26s_fp32_1b.bmodel": "dcc02425033bacb69e0f86fa2a3436103b7087a1902ff19013951b80876b8aca",
+    "qwen2.5-1.5b_int4_seq512_1dev.bmodel": "ad85c397f8ad2ab694a0b724044cda65bb05b139b275c598a4403da24ddeabef",
+    "qwen2.5-vl-3b-instruct-awq_w4bf16_seq2048_bm1684x_1dev_20250428_143625.bmodel": "5f65650a3b12e5a3600a06b0a95b6eaf6f71bc2a1f188f7b3eb7d4c8b6224998"
+  },
+  "yolov8_analysis_only": {
+    "streams": 1,
+    "status": "measured",
+    "reason": {
+      "outputs_ok": true,
+      "fps_acceptance_applied": false,
+      "schedule_acceptance_applied": false
+    },
+    "kind": "local_file_decode_analysis",
+    "algorithm_fps": [
+      [
+        23.87301755768079
+      ],
+      [
+        23.570228234964908
+      ]
+    ],
+    "end_to_end_latency": null,
+    "decoder_drops": null,
+    "windows": [
+      {
+        "seconds": 10.011302485014312,
+        "fps": [
+          23.87301755768079
+        ]
+      },
+      {
+        "seconds": 10.01263108899002,
+        "fps": [
+          23.570228234964908
+        ]
+      }
+    ],
+    "measured_seconds": 20.02393357400433,
+    "measure_start_monotonic": 195051.318397251,
+    "measure_end_monotonic": 195071.342330825,
+    "min_stream_window_fps": 23.570228234964908,
+    "measure_only": true,
+    "exit_codes_after_cleanup": [
+      0
+    ],
+    "fps_status": "not_evaluated",
+    "fps_semantics": "analysis result produced; JSON records checked after close",
+    "outputs": [
+      {
+        "stream": "stream_00",
+        "ok": true,
+        "analyzed_frames": 588,
+        "result_records": 588,
+        "verified_encoded_frames": null,
+        "video": null,
+        "service_p95_ms": 57.658328,
+        "max_schedule_lateness_ms": 323.922265,
+        "mean_stage_ms": {
+          "decode_ms": 2.4558097473684204,
+          "analysis_ms": 36.93269016000003,
+          "image_bridge_ms": 1.5451564442105263,
+          "preprocess_ms": 1.8763978947368416,
+          "inference_ms": 2.950709473684209,
+          "inference_submit_ms": 0.12641298526315783,
+          "inference_sync_ms": 2.820362968421053,
+          "input_release_ms": 0.0,
+          "postprocess_ms": 30.548886315789463,
+          "output_allocation_ms": 0.0032384757894736876,
+          "output_copy_ms": 28.247429644210513,
+          "transfer_wait_ms": 0.0013936842105263167,
+          "output_transfer_ms": 28.255029473684214,
+          "cpu_postprocess_ms": 2.230730526315789,
+          "draw_ms": null,
+          "encode_submit_ms": null
+        },
+        "buffer_management": {
+          "output_buffer": "baseline",
+          "host_output_allocations": 588,
+          "device_output_allocations": 588,
+          "output_copy_bytes": 1659571200
+        }
+      }
+    ],
+    "run_id": "20261211T072814_f0c745481c01"
+  }
+}

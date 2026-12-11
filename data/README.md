@@ -1,5 +1,8 @@
 # 数据与 SDK 目录
 
+可直接运行检测的[2026 街景样片、对照图和真实输出](showcase/README.md)随 Git 提供，模型按下文另行取得。
+
+
 [仓库首页](../README.md) / [文档索引](../docs/README.md)
 
 `data/` 集中存放 SDK 包、自行准备的数据和程序输出。`sdk/sophon-debs-0.5.1_LTS/` 中的 7 个 deb 包纳入 Git 跟踪，包清单与驱动修复状态见[补丁说明](../patches/bmsophon/README.md)。视频、模型和运行日志保留在本地。
@@ -12,18 +15,6 @@ data/
   sdk/             已跟踪的 0.5.1 LTS SDK 安装包
   README.md
 ```
-
-## inputs
-
-视频示例路径为 `data/inputs/input.mp4`，图像可使用 `data/inputs/image.jpg`。文件格式、分辨率和帧率要求由对应 demo 决定，先用 ffprobe 检查再运行。
-
-支持输入清单的入口使用文本文件，每行一个路径或 RTSP URL；相对路径通常基于清单所在目录。实时地址及认证信息应留在本地清单中。
-
-## models
-
-自有模型示例为 `data/models/model.bmodel`，类别名称为 `data/models/classes.names`，每行一个名称。需确认目标芯片、SDK、batch、输入输出布局及类别顺序与程序匹配。
-
-HDMI 可选 score gate 的约定位置是 `data/models/score_gate/score_gate_reducemax_f32.bmodel`。没有兼容的辅助模型时保持此功能关闭。
 
 ## 官方资源
 
@@ -58,9 +49,51 @@ third_party/sophon-demo/sample/<sample>/
 
 图片供单张检测检查或模型开发使用；两个 YOLO 主 `run.sh` 接收视频，不直接接收图片目录。自有素材使用 `data/inputs/`，自有模型使用 `data/models/`，通过对应命令行参数指定。视频是否满足分辨率、编码和帧率条件，以各 demo README 为准。
 
+## LLM 和 VLM 资源
+
+文本问答需要 BM1684X 单卡 bmodel 和对应 tokenizer；图像问答还要 processor 配置和测试图片。按选用的模型分别准备，[文本模型与配置](../demos/llm/README.md)和[视觉语言模型与图片](../demos/vlm/README.md)各给出路径。保留模型文件名、来源和 SHA256，按卡记录实际加载及生成期间的显存占用。
+
 ## 资源校验
 
 运行演示前，核对所选样例的视频、类别表和模型均存在且非空。用 ffprobe 核对视频编码、分辨率和帧率，用目标设备的 SDK 加载模型；有发布方提供的校验值时，核对文件哈希。
+
+## inputs
+
+视频示例路径为 `data/inputs/input.mp4`，图像可使用 `data/inputs/image.jpg`。文件格式、分辨率和帧率要求由对应 demo 决定，先用 ffprobe 检查再运行。
+
+支持输入清单的入口使用文本文件，每行一个路径或 RTSP URL；相对路径通常基于清单所在目录。实时地址及认证信息应留在本地清单中。
+
+## models
+
+自有模型示例为 `data/models/model.bmodel`，类别名称为 `data/models/classes.names`，每行一个名称。需确认目标芯片、SDK、batch、输入输出布局及类别顺序与程序匹配。
+
+HDMI 可选 score gate 的约定位置是 `data/models/score_gate/score_gate_reducemax_f32.bmodel`。没有兼容的辅助模型时保持此功能关闭。
+
+## results
+
+一般输出位置：
+
+| 程序 | 位置 |
+|---|---|
+| 解码 | `data/results/decode/<run-id>/` |
+| YOLOv8 主入口 | `data/results/yolov8/<run-id>/`，每卡结果在 `device_<id>/<backend-run-id>/` |
+| YOLO26 主入口 | `data/results/yolo26/<run-id>/`，每卡结果在 `device_<id>/` |
+| HDMI 视频墙 | `data/results/hdmi-wall/<run-id>/` |
+| HDMI 多设备分页 | `data/results/hdmi-wall-multi/<run-id>/`，各卡在 `device_<id>/`，页面状态见根目录 `viewer-status.json` |
+| 诊断 | `data/results/inference-diagnostics/`、`bandwidth/`、`tpu/`、`decode-capacity/` |
+
+两个 YOLO 主入口的 `--output` 指定父目录，每次自动创建唯一运行目录；根级 `run.json`、`summary.json` 记录进程状态，`device_<id>.log` 保存后端日志，各卡目录保存检测统计和逐帧 JSONL。具体字段见 [YOLOv8](../demos/yolov8/README.md) 和 [YOLO26](../demos/yolo26/README.md)。
+
+HDMI 回传开关另保存 `readback-control.json`、`readback-events.jsonl`；每卡 `status.json` 记录累计解码 / 推理次数和模型 / 预览回传字节数。含 ON / OFF 切换的整场 summary 不能直接当作单一模式的性能，按 [区间统计](../demos/hdmi_wall/docs/readback-toggle.md#怎么读数)拆分。新低回传 profile 是源码配置文件，不是额外素材，位于 `demos/hdmi_wall/profiles/`。
+
+底层工具的输出约定可能不同，直接调用前查看对应说明。不要让不同运行复用同一结果目录。输出可能包含输入路径、设备信息、逐帧结果和截图，应保持本地存储。
+
+## sdk
+
+按设备厂商为本机型和固件提供的配套清单放置安装包，并核对当前内核版本。确认清单匹配后，按[安装与验证 SDK](../docs/setup.md#sdk-和构建工具)操作。
+
+文件迁移或备份时可以记录 SHA256，确认模型和输入未改变；哈希清单也保存在本地数据目录。
+
 
 ## HDMI 连续演示素材
 
@@ -97,6 +130,10 @@ bash scripts/prepare_hdmi_loop.sh \
 
 ### 四小时展示素材的实际产物
 
+<details>
+<summary>查看板测文件的大小、校验值与准备时间</summary>
+
+
 [四小时多设备入口](../demos/hdmi_wall/docs/showcase.md)按“正式时长 + 3 秒预热 + 60 秒余量”向上取整到 600 秒，默认使用 15,000 秒素材。2026-09-09，本板已完成生成、校验并发布：
 
 ```text
@@ -117,33 +154,10 @@ data/inputs/hdmi_wall_demo_loop_15000s.mp4.manifest.json
 
 首次大文件准备会进行视频包复制、faststart 整理和完整哈希校验，产生大量磁盘 I/O，**不要与性能压测同时进行**。再次使用缓存仍需完整读取源文件和成品计算 SHA256，不是看到文件存在就立即跳过；请等待校验结束。准备和校验时间不计入正式运行时长。视频与 manifest 都留在本地、不入 Git；素材准备完成不代表四小时设备测试已经完成或验收通过。
 
+</details>
+
 ## HDMI 截图所用的可选素材
 
 仓库 HDMI 效果截图使用过 Freestocks 发布的 [Cars On Highway - Free Stock Creative Commons Video](https://www.youtube.com/watch?v=-vLTFQv2_Vo)。这是可选外部素材，获取方式及使用授权以原作者页面为准，与官方默认测试视频分开。
 
 截图所用本地版本经过 H.264、1920×1080、25 FPS、约 8 Mbps 转换，并循环组成约 20 分钟文件；原始资源不保证具备这些参数。自行取得后放在 `data/inputs/`，先检查格式再按 [HDMI README](../demos/hdmi_wall/README.md)指定输入；仓库不附带该视频文件。
-
-## results
-
-一般输出位置：
-
-| 程序 | 位置 |
-|---|---|
-| 解码 | `data/results/decode/<run-id>/` |
-| YOLOv8 主入口 | `data/results/yolov8/<run-id>/`，每卡结果在 `device_<id>/<backend-run-id>/` |
-| YOLO26 主入口 | `data/results/yolo26/<run-id>/`，每卡结果在 `device_<id>/` |
-| HDMI 视频墙 | `data/results/hdmi-wall/<run-id>/` |
-| HDMI 多设备分页 | `data/results/hdmi-wall-multi/<run-id>/`，各卡在 `device_<id>/`，页面状态见根目录 `viewer-status.json` |
-| 诊断 | `data/results/inference-diagnostics/`、`bandwidth/`、`tpu/`、`decode-capacity/` |
-
-两个 YOLO 主入口的 `--output` 指定父目录，每次自动创建唯一运行目录；根级 `run.json`、`summary.json` 记录进程状态，`device_<id>.log` 保存后端日志，各卡目录保存检测统计和逐帧 JSONL。具体字段见 [YOLOv8](../demos/yolov8/README.md) 和 [YOLO26](../demos/yolo26/README.md)。
-
-HDMI 回传开关另保存 `readback-control.json`、`readback-events.jsonl`；每卡 `status.json` 记录累计解码 / 推理次数和模型 / 预览回传字节数。含 ON / OFF 切换的整场 summary 不能直接当作单一模式的性能，按 [区间统计](../demos/hdmi_wall/docs/readback-toggle.md#怎么读数)拆分。新低回传 profile 是源码配置文件，不是额外素材，位于 `demos/hdmi_wall/profiles/`。
-
-底层工具的输出约定可能不同，直接调用前查看对应说明。不要让不同运行复用同一结果目录。输出可能包含输入路径、设备信息、逐帧结果和截图，应保持本地存储。
-
-## sdk
-
-按设备厂商为本机型和固件提供的配套清单放置安装包，并核对当前内核版本。`scripts/install_sdk.sh data/sdk` 只适用于脚本列出的包名组合，运行前按[环境说明](../docs/setup.md)检查。
-
-文件迁移或备份时可以记录 SHA256，确认模型和输入未改变；哈希清单也保存在本地数据目录。
