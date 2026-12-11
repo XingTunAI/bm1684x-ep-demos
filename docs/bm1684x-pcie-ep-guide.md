@@ -1,5 +1,12 @@
 # BM1684X PCIe EP 使用指南
 
+## 修订记录
+
+| 日期 | 作者 | 版本 | 修改说明 |
+| --- | --- | --- | --- |
+| 2026-12-10 | PQ Qiu | 未编号 | 说明双卡设备的驱动和节点检查，补充 HDMI 单路与网页双卡演示入口。 |
+| 2026-12-11 | PQ Qiu | V1.0.0 | 建立修订记录，统一标注发布日期、署名和文档版本。 |
+
 ## 目录
 
 - [1　设备能做什么，怎样确认本机配置](#section-1)
@@ -48,7 +55,7 @@ ffmpeg -hide_banner -decoders 2>&1 | grep h264_bm
 
 应看到工具路径、libbmrt 和 libbmlib 的实际位置，以及 h264_bm 解码器。依赖显示 not found 时，先检查运行库及库搜索路径。
 
-<!-- pagebreak -->
+
 
 <a id="section-2"></a>
 
@@ -84,6 +91,8 @@ bash demos/hdmi_wall/run.sh --device 0 --streams 1 --model s \
 ```
 
 提前结束时，在同一仓库的另一个终端运行 bash demos/hdmi_wall/run.sh --stop。通过串口或 SSH 控制 HDMI 时，先按[显示环境说明](https://github.com/XingTunAI/bm1684x-ep-demos/blob/master/demos/hdmi_wall/docs/display.md)配置板端桌面会话。
+
+<!-- pagebreak -->
 
 ### 没接显示器：用同网段浏览器看双卡
 
