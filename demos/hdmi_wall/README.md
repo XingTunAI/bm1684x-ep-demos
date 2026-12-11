@@ -2,19 +2,18 @@
 
 ## 无显示器运行
 
-在 RK3588 仓库根目录运行。先按[环境准备](../../docs/setup.md)构建视频墙、准备 YOLOv8s INT8 模型及 coco.names。Web 模式由 RK3588 的 Python Pillow 将合成的 BGR 画面压成 JPEG。系统 Python 可用 `sudo apt install python3-pil` 安装。若已装在项目的 `demos/hdmi_wall/build/web-python`，如本次测试板，使用下方的 PYTHONPATH 即可。
+在 RK3588 仓库根目录运行。先按[环境准备](../../docs/setup.md)构建视频墙、准备 YOLOv8s INT8 模型及 coco.names。Web 模式由 RK3588 的 Python Pillow 将合成的 BGR 画面压成 JPEG。系统 Python 可用 `sudo apt install python3-pil` 安装。若厂商将 Pillow 装在项目的 `demos/hdmi_wall/build/web-python` 下，先执行 `export PYTHONPATH="$PWD/demos/hdmi_wall/build/web-python${PYTHONPATH:+:$PYTHONPATH}"`。用 `python3 -c "from PIL import Image"` 确认能加载 Pillow。
 
 ```bash
 hostname -I
-PYTHONPATH="$PWD/demos/hdmi_wall/build/web-python" \
 bash demos/hdmi_wall/multi_run.sh --web 192.168.5.190:8080 \
   --devices 0,1 --streams 4 --duration 300 \
-  --input data/inputs/street/highway_1080p25_h264_8mbps.mp4 \
+  --input third_party/sophon-demo/sample/YOLOv8_plus_det/datasets/test_car_person_1080P.mp4 \
   --decoder linear --infer-fps 0 --preview-fps 8 --wall-fps 8 --display-fps 8 \
   --record-mode summary --telemetry-interval 5
 ```
 
-把 IP 换成板子可达的本机 IPv4，输入换成已有本地视频，单卡用 `--devices 0`。同一局域网的浏览器打开 `http://192.168.5.190:8080/`，按卡号切换或全屏。页面显示各卡路数、当前卡状态及可用的 TPU 采样。关闭网页后推理继续运行，提前结束可在板端另一个终端执行 `bash demos/hdmi_wall/multi_run.sh --stop`。运行结束后端口释放。
+把 IP 换成电脑能访问的板端 IPv4。示例使用 `scripts/prepare.sh` 下载的视频，也可用 `--input` 指定自己的视频。单卡用 `--devices 0`。同一局域网的浏览器打开 `http://192.168.5.190:8080/`，按卡号切换或全屏。页面显示各卡路数、当前卡状态及可用的 TPU 采样。关闭网页后推理继续运行，提前结束可在板端另一个终端执行 `bash demos/hdmi_wall/multi_run.sh --stop`。运行结束后端口释放。
 
 - `--web IP:端口` 同样适用于 `showcase.sh` 和 `observe.sh`，沿用各入口的模型与素材准备要求。普通 showcase 使用 Web 时默认每路预览、合成和浏览器取图上限均为 8 FPS，可分别用上面的三个参数调整。省略 `--web` 时使用原 HDMI 播放器。
 - 无需桌面会话。服务仅提供只读 HTTP，未设置登录或 TLS，适用于可信局域网。绑定 `0.0.0.0` 时所有 IPv4 网卡均可访问。要限制为本机可访问，可绑定 `127.0.0.1:8080`，电脑执行 `adb forward tcp:8080 tcp:8080` 后打开 `http://127.0.0.1:8080/`。
