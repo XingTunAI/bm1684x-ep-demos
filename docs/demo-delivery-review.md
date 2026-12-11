@@ -53,7 +53,7 @@
 | Demo | 输入、设备和测量结果所在位置 |
 | --- | --- |
 | SDK 单项（枚举、内存、BMCV、JPEG、推理、视频） | [六个程序各自的核验值和进程耗时](../examples/README.md#六个程序的单次运行记录) |
-| 解码 | [1080p24 单路及最慢窗口](../demos/decode/README.md#随仓街景的单路基线) |
+| 视频编解码 | [32 路解码及 12 路编码容量测试](ep-guide/03-codec-capacity.md)；[1080p24 单路功能检查](../demos/decode/README.md#随仓街景的单路基线) |
 | YOLOv8 与告警抓拍 | [录像时间基、实际 FPS、整帧及裁剪结果](../demos/yolov8/README.md#带框录像与事件抓拍) |
 | YOLO26 | [FP32 单路延迟、吞吐和参考框](../demos/yolo26/README.md#随仓街景和官方模型对照) |
 | 单卡、双卡视频墙 | [逐卡解码和实际送检帧数](../demos/hdmi_wall/README.md#双卡实拍街景) |

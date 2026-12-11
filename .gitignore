@@ -29,6 +29,7 @@ build/
 *.pt
 *.tar.gz
 *.zip
+!/data/showcase/yolov8-run-records.zip
 datasets/
 models/
 

@@ -6,15 +6,15 @@
 
 ## 第一次运行
 
-在 RK3588 上确认[驱动与 SDK](../../docs/setup.md)和卡号后，从仓库根目录执行。下面用卡 0 处理一路官方视频，正式测量 60 秒。
+在 RK3588 上确认[驱动与 SDK](../../docs/setup.md)和卡号后，从仓库根目录执行。下面用卡 0 处理[麦金尼街景短片 mckinney-2026.mp4](../../data/showcase/mckinney-2026.mp4)，正式测量 20 秒。
 
 ```bash
-bash scripts/prepare.sh
+bash scripts/prepare.sh --showcase
 bash demos/yolov8/build.sh
-bash demos/yolov8/run.sh --devices 0 --duration 60
+bash demos/yolov8/run.sh --devices 0 --input data/showcase/mckinney-2026.mp4 --duration 20
 ```
 
-`prepare.sh` 下载模型、类别和样片；已有完整资源时可以跳过。默认使用 YOLOv8s INT8 batch 1。启动器按视频元数据设置处理帧率，官方 H.264 样片为 1920×1080、24 FPS。
+视频已随源码提供。`prepare.sh --showcase` 校验随仓素材，准备所需的算能源码、YOLOv8s INT8 模型和类别表。输入为 H.264、1920×1080、24 FPS。
 
 运行结束后打开终端 `Results:` 后面的目录。先看 `summary.json` 的 `status` 是否为 `completed`、卡 0 的 `exit_code` 是否为 0，再打开卡内的 `stream_00/detections.jsonl` 看逐帧结果。每帧有一条记录，有目标时可看到类别、分数和框坐标。若失败，先读同目录的 `device_0.log`。
 
@@ -32,7 +32,7 @@ bash demos/yolov8/run.sh --devices 0 --duration 60
 卡 0、1 均已枚举时，以下命令让每张卡各运行两路。若只有一张卡，把设备列表改为 `0`。
 
 ```bash
-bash demos/yolov8/run.sh --devices 0,1 --streams 2 --duration 60
+bash demos/yolov8/run.sh --devices 0,1 --streams 2 --duration 60 --input data/showcase/mckinney-2026.mp4
 ```
 
 也可用 `python3 demos/yolov8/run.py`。相对路径以仓库根目录为基准。
@@ -43,7 +43,7 @@ bash demos/yolov8/run.sh --devices 0,1 --streams 2 --duration 60
 | `--streams` | 每卡独立路数，1–32，默认 1；每路分别打开同一输入文件 |
 | `--duration` | 每卡后端测量窗口秒数，正数，默认 60 |
 | `--warmup` | 预热秒数，非负数，默认 5 |
-| `--input` | 本地 1080p H.264；默认使用官方样片的帧率 |
+| `--input` | 本地 1080p H.264，按文件实际帧率读取。省略时使用算能示例文件 `test_car_person_1080P.mp4` |
 | `--bmodel / --classnames` | 覆盖默认模型和类别文件 |
 | `--output` | 结果父目录，默认 `data/results/yolov8`；每次自动创建唯一子目录 |
 | `--dry-run` | 打印命令计划；不检查文件、创建目录或启动硬件进程 |
@@ -98,7 +98,7 @@ data/results/yolov8/<run-id>/
 
 总 FPS 使用正式窗口内的 6,014 帧除以 60.1351 秒计算，不能把含预热的全部 JSON 行数用于这一计算。100.01 是四路合计，不能据此判断每路每个窗口都达到 25 FPS。记录完整也不代表检测准确率已经验收。
 
-2026-12-11 在 RK3588 双卡开发板用官方 1080p24 样片复测了本页入口。卡 0 单路运行 60 秒，逐帧核验通过，共写出 1555 条记录（含预热）。双卡各两路运行 60 秒，四路记录均通过核验，两张卡的进程退出码均为 0。板测配置与结果标识见[交付检查记录](../../docs/demo-delivery-review.md)。
+2026-12-11 在 RK3588 双卡开发板用算能提供的 `test_car_person_1080P.mp4` 做过历史对照。卡 0 单路运行 60 秒，逐帧核验通过，共写出 1555 条记录（含预热）。双卡各两路运行 60 秒，四路记录均通过核验，两张卡的进程退出码均为 0。板测配置与结果标识见[交付检查记录](../../docs/demo-delivery-review.md)。
 
 ## 可选回传优化
 

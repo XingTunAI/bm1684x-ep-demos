@@ -1,6 +1,6 @@
 # 文档导航
 
-[仓库首页](../README.md) · [历史调查与验证](archive/README.md)
+[仓库首页](../README.md) · [EP 使用指南分章目录](bm1684x-pcie-ep-guide.md) · [历史调查与验证](archive/README.md)
 
 第一次拿到板子，可从[单卡演示或 SDK 入门](../README.md#第一次拿到设备)选一条路径。此页用于按问题查资料。
 
@@ -14,10 +14,11 @@
 | 下载模型与素材、查找输出位置 | [数据与资源](../data/README.md) |
 | 选择路数、看实际画面与流畅度 | [4 / 8 / 16 / 24 / 32 路效果](../demos/hdmi_wall/docs/layouts.md) |
 | 运行多卡视频墙与当前优化配置 | [HDMI 入口](../demos/hdmi_wall/README.md)、[线性解码与素材](../demos/hdmi_wall/docs/linear-materials.md) |
+| 核对单芯片 1080p25 标称能力 | [32 路解码与 12 路编码的测试命令](ep-guide/03-codec-capacity.md) |
 | 把视频编码为可播放的 MP4 | [H.264 / H.265 编码与回读](../examples/video/README.md) |
 | 确认生成式模型需要哪些资源 | [LLM 文本问答](../demos/llm/README.md) · [VLM 单图问答](../demos/vlm/README.md) |
 | 同卡或分卡运行大小模型 | [按检测结果触发大模型](../demos/cascade/README.md) |
-| 运行其他 Demo | [YOLOv8](../demos/yolov8/README.md)、[YOLO26](../demos/yolo26/README.md)、[硬件解码](../demos/decode/README.md) |
+| 按用途选择应用与性能测试 | [应用与性能 Demo 目录](../demos/README.md) |
 | 不出画面、设备或进程异常 | [显示排错](../demos/hdmi_wall/docs/display.md)、[多设备运行](../demos/hdmi_wall/docs/multi-device.md) |
 
 ## 理解结果与排查性能
