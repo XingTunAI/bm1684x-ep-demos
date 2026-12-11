@@ -622,5 +622,45 @@
       }
     ],
     "run_id": "20261211T072814_f0c745481c01"
+  },
+  "concurrent_live_showcase": {
+    "wall_run": "20261211T074421Z-5cb62a25",
+    "streams_per_device": 1,
+    "devices": [
+      0,
+      1
+    ],
+    "source": "mckinney-2026.mp4",
+    "wall_model": "YOLOv8s INT8 B1",
+    "workloads_run_separately_with_wall": {
+      "llm": {
+        "run_id": "llm-0mhwjq0l",
+        "device": 1,
+        "first_token_s": 0.227164,
+        "tokens_per_s": 23.67299,
+        "process_elapsed_s": 6.3652,
+        "concurrent_live_detections": 147
+      },
+      "cascade_vlm": {
+        "run_id": "event-bide47fz",
+        "device": 1,
+        "target": "bus",
+        "matches": 1,
+        "score": 0.7841796875,
+        "detector_process_elapsed_s": 0.1209,
+        "first_token_s": 3.072,
+        "tokens_per_s": 9.308,
+        "process_elapsed_s": 21.5386,
+        "concurrent_live_detections": 538
+      },
+      "annotated_encode": {
+        "device": 0,
+        "codec": "h264",
+        "width": 1920,
+        "height": 1080,
+        "avg_frame_rate": "24/1",
+        "decoded_output_frames": 67
+      }
+    }
   }
 }

@@ -91,3 +91,5 @@ python3 demos/cascade/run.py data/showcase/mckinney-frame72.jpg --target bus --d
 2026-12-11，单张 960×540 JPEG，卡 0 的 YOLOv8s INT8 找到一个过 0.5 阈值的公交车框，最高置信度 0.7842。卡 1 的 Qwen2.5-1.5B INT4 回答“检测器报告：类别为 bus，数量为 1，最高置信度为 0.78。”首 token 0.246 秒，30.70 token/s；生成进程从启动到退出 4.74 秒，包括加载。运行 ID 为 `event-oobk97vf`。换 `--review-device 0` 即为单卡串联。
 
 将上面的命令加上 `--reviewer vlm` 并使用[视觉模型环境](../vlm/README.md)，大模型会直接读取同一张 JPEG。双卡复核实测首 token 3.009 秒、11.524 token/s；两阶段都在卡 0 时为 3.442 秒、11.530 token/s。两次回答均为“是的，图中可以看到一辆红色的有轨电车。”车辆颜色可对照原图，车辆是否有轨仍需其他证据。复核拿到的是原图，LLM 转述只拿到检测数值。
+
+双卡各一路 YOLOv8s 直播保持运行时，另在卡 1 依次验证了文本生成和单图复核。文本生成首 token 0.227 秒、23.67 token/s，同期卡 1 的直播检测增加 147 帧。单图 YOLO → VLM 复核首 token 3.072 秒、9.308 token/s，同期直播检测增加 538 帧，短窗口内检测曾降到 15.5 FPS。单图任务内部先检测、再复核；与独立直播 YOLO 的运行时间有重叠。详见[实测记录中的 concurrent_live_showcase](../../data/showcase/board-results.json)。
