@@ -27,6 +27,56 @@ class VerificationTests(unittest.TestCase):
                 self.assertIn('--output_buffer=baseline', command)
                 self.assertFalse(output.exists())
 
+    def test_event_interval_requires_class_and_reaches_native_worker(self):
+        args = ['--bmodel', 'example.bmodel', '--input', 'example.mp4', '--dry-run']
+        for extra in (['--event-interval', '2'],
+                      ['--snapshot-class', 'bus', '--event-interval', '0'],
+                      ['--snapshot-class', 'bus', '--event-interval', 'nan']):
+            with self.subTest(extra=extra), patch('sys.stderr', new_callable=io.StringIO), self.assertRaises(SystemExit):
+                pipeline.main(args + extra)
+        with patch('sys.stdout', new_callable=io.StringIO) as out:
+            self.assertEqual(pipeline.main(args + ['--snapshot-class', 'bus', '--event-interval', '2']), 0)
+        self.assertIn('--event_interval=2.0', json.loads(out.getvalue())['example'])
+
+    def test_periodic_event_artifacts_match_the_frame_and_interval(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stream = Path(tmp)
+            directory = stream / 'events'
+            directory.mkdir()
+            worker = {'event_count': 0, 'event_interval_s': 2}
+            options = SimpleNamespace(event_interval=2, snapshot_class='bus')
+            pipeline.verify_event_files(stream, [], worker, options)
+            frame_files = []
+            for frame, captured in [(0, 7.0), (51, 9.2)]:
+                name = f'frame-{frame:012}'
+                event = {'frame': frame, 'class': 'bus', 'score': 0.75, 'captured_monotonic_s': captured,
+                         'image': name + '.jpg', 'roi': name + '-roi.jpg'}
+                for f in ('image', 'roi'):
+                    (directory / event[f]).write_bytes(bytes.fromhex('ff d8 ff d9'))
+                index = directory / (name + '.json')
+                index.write_text(json.dumps(event))
+                frame_files.append((frame, 'events/' + index.name))
+            worker['event_count'] = 2
+            pipeline.verify_event_files(stream, frame_files, worker, options)
+            event['captured_monotonic_s'] = 7.5
+            index.write_text(json.dumps(event))
+            with self.assertRaisesRegex(ValueError, 'interval'):
+                pipeline.verify_event_files(stream, frame_files, worker, options)
+            event['captured_monotonic_s'] = 9.2
+            index.write_text(json.dumps(event))
+            crop = directory / event['roi']
+            complete = bytes.fromhex('ff d8 ff d9')
+            for padding in range(8):
+                crop.write_bytes(complete + bytes(padding))
+                pipeline.verify_event_files(stream, frame_files, worker, options)
+            for invalid in (complete + bytes(8), complete + b'X', bytes.fromhex('ff d8 00')):
+                crop.write_bytes(invalid)
+                with self.assertRaisesRegex(ValueError, 'Incomplete event JPEG'):
+                    pipeline.verify_event_files(stream, frame_files, worker, options)
+            index.unlink()
+            with self.assertRaisesRegex(ValueError, 'Missing or extra'):
+                pipeline.verify_event_files(stream, frame_files, worker, options)
+
     def test_measurement_records_low_fps_but_rejects_bad_cleanup(self):
         for code, expected in [(0, 'measured'), (-9, 'error')]:
             result = {'status': 'fps_fail', 'fps_status': 'fps_fail', 'exit_codes_after_cleanup': [code]}

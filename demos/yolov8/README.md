@@ -132,6 +132,20 @@ bash demos/yolov8/run.sh --devices 0 --input "$video" --snapshot-class bus --war
 
 `--snapshot-class bus` 在每路首次出现置信度 ≥0.5 的公交车时，选该帧得分最高的匹配框，用卡上的 VPP 和 JPU 保存 `snapshot.jpg` 原始整帧及 `snapshot-roi.jpg` 局部。触发帧的 JSON 记录原框、偶数对齐后的实际裁剪框、文件名和耗时。两种输出可以在同一条命令中使用。把类别改为 `zebra` 可复跑未命中分支，报告中 `snapshot_frame` 为空。
 
+### 连续事件抓拍
+
+从仓库根目录运行。下面的命令在卡 0 检测公交车，预热 2 秒，正式测量 30 秒。检测和抓拍从 worker 开始运行时生效，预热期也可能产生第一个事件。
+
+```bash
+bash demos/yolov8/run.sh --devices 0 --streams 1 --mode analysis \
+  --input data/showcase/mckinney-2026.mp4 --snapshot-class bus \
+  --event-interval 3 --warmup 2 --duration 30
+```
+
+每路首次命中后，至少间隔 3 秒才允许下一次抓拍。间隔以板端单调时钟计算；同一帧多个合格框只保留得分最高的一个。一次持续出现的目标可以在后续间隔再次产生事件。这适合定时复核；统计独立车辆还需要跨帧跟踪。
+
+每条流的 `stream_00/events/frame-000000000000.json` 以累计帧号命名，发布时，同目录的整帧和 ROI JPEG 已经写完。读取 JSON 的 `image`、`roi` 获取相对文件名，`score`、`box_xyxy`、`roi_xywh` 分别给出置信度、原框和实际裁剪区域。`frame` 跨循环累计，`source_frame` 是本轮本地文件里的帧号，`captured_monotonic_s` 是检测完成时的板端单调时钟。进程结束后，`worker_summary.json` 的 `event_count` 应与已发布的 JSON 数量相同；零命中时为 0。保留了原有首次抓拍文件和逐帧结果。未指定 `--event-interval` 时仍只做首次抓拍。
+
 ![第 0 帧的公交车抓拍](../../data/showcase/mckinney-bus-roi.jpg)
 
 | 2026-12-11 开发板实测 | 工作量与结果 |

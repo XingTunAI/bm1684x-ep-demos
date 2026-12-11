@@ -3,6 +3,10 @@
 #include "json.hpp"
 #include "snapshot.hpp"
 #include <chrono>
+#include <cstdio>
+#include <iomanip>
+#include <sstream>
+#include <sys/stat.h>
 #include <csignal>
 #include <cmath>
 #include <thread>
@@ -28,6 +32,55 @@ static double stage_ms(TimeStamp* ts, const std::string& name) {
     return std::chrono::duration<double, std::milli>(times[1] - times[0]).count();
 }
 
+// Keep the initial pair at its original location too, without running the JPU twice.
+static void copy_jpeg(const std::string& source, const std::string& destination) {
+    std::ifstream input(source, std::ios::binary);
+    std::ofstream output(destination, std::ios::binary);
+    output.exceptions(std::ios::badbit | std::ios::failbit);
+    output << input.rdbuf();
+    output.close();
+}
+
+// A stream owns its new events directory. The JSON rename is the commit
+// point: consumers see neither a partial JSON nor incomplete JPEG files.
+static std::string publish_event(const std::string& output, bm_image image, bmcv_rect_t roi,
+                                 const json& snapshot, size_t frame, size_t source_frame,
+                                 double fps, double captured_at, bool first_snapshot) {
+    std::ostringstream name;
+    name << "frame-" << std::setfill('0') << std::setw(12) << frame;
+    const std::string stem = name.str();
+    const std::string base = output + "/events/";
+    const std::string metadata = stem + ".json";
+    const std::string full = stem + ".jpg", crop = stem + "-roi.jpg";
+    json event = snapshot;
+    event["frame"] = frame;
+    event["source_frame"] = source_frame;
+    event["source_time_s"] = frame / fps;
+    event["captured_monotonic_s"] = captured_at;
+    event["image"] = full;
+    event["roi"] = crop;
+    try {
+        save_device_jpeg(image, {0, 0, image.width, image.height}, base + full);
+        save_device_jpeg(image, roi, base + crop);
+        if (first_snapshot) {
+            copy_jpeg(base + full, output + "/snapshot.jpg");
+            copy_jpeg(base + crop, output + "/snapshot-roi.jpg");
+        }
+        std::ofstream file(base + metadata + ".tmp");
+        file.exceptions(std::ios::badbit | std::ios::failbit);
+        file << event.dump() << '\n';
+        file.close();
+        if (std::rename((base + metadata + ".tmp").c_str(), (base + metadata).c_str()) != 0)
+            throw std::runtime_error("Cannot publish event " + metadata);
+    } catch (...) {
+        std::remove((base + metadata + ".tmp").c_str());
+        std::remove((base + full).c_str());
+        std::remove((base + crop).c_str());
+        throw;
+    }
+    return "events/" + metadata;
+}
+
 int main(int argc, char** argv) {
     std::signal(SIGTERM, stop_handler);
     std::signal(SIGINT, stop_handler);
@@ -35,6 +88,7 @@ int main(int argc, char** argv) {
         "{help h||}{input||local video}{bmodel||model}{classnames||names}"
         "{device|0|device ID}{output||existing unique output directory}"
         "{mode|encode|analysis or encode}{snapshot_class||save the first class match above 0.5 per stream}"
+        "{event_interval|0|minimum seconds between class events; 0 keeps first snapshot only}"
         "{image_path|bgr|bgr baseline, yuv, or device-bgr}"
         "{transfer_lock||optional per-run output transfer gate file}"
         "{output_buffer|baseline|baseline or reuse}"
@@ -71,7 +125,15 @@ int main(int argc, char** argv) {
         const int snapshot_id = net.class_index(snapshot_class);
         if (!snapshot_class.empty() && snapshot_id < 0)
             throw std::runtime_error("Unknown snapshot class: " + snapshot_class);
+        const double event_interval = args.get<double>("event_interval");
+        if (!args.check() || !std::isfinite(event_interval) || event_interval < 0 ||
+            (event_interval > 0 && snapshot_class.empty()))
+            throw std::runtime_error("event_interval requires a finite nonnegative value and an event class");
+        if (event_interval > 0 && ::mkdir((output + "/events").c_str(), 0755) != 0)
+            throw std::runtime_error("Cannot create a new events directory");
         bool snapshot_saved = false;
+        size_t event_count = 0;
+        auto last_event = Clock::time_point{};
         const auto output_buffer = args.get<std::string>("output_buffer");
         if (output_buffer != "baseline" && output_buffer != "reuse") throw std::runtime_error("Invalid output_buffer");
         net.reuse_output_buffers = output_buffer == "reuse";
@@ -162,7 +224,10 @@ int main(int argc, char** argv) {
             for (auto& item : net.m_ts->records_) item.second->clear();
             for (auto& item : net.m_ts->records_bs) item.second->clear();
             json snapshot;
-            if (!snapshot_class.empty() && !snapshot_saved) {
+            std::string event_file;
+            const bool event_due = event_interval > 0 && (event_count == 0 ||
+                std::chrono::duration<double>(after_detect - last_event).count() >= event_interval);
+            if (!snapshot_class.empty() && (!snapshot_saved || event_due)) {
                 const YoloV8Box* best = nullptr;
                 for (const auto& box : boxes[0]) {
                     if (box.class_id == snapshot_id && box.score >= 0.5f && (!best || box.score > best->score))
@@ -170,13 +235,23 @@ int main(int argc, char** argv) {
                 }
                 if (best) {
                     const auto roi = snapshot_region(*best, width, height);
-                    save_device_jpeg(image, {0, 0, width, height}, output + "/snapshot.jpg");
-                    save_device_jpeg(image, roi, output + "/snapshot-roi.jpg");
-                    snapshot = {{"class", snapshot_class}, {"score", best->score},
+                    const json capture = {{"class", snapshot_class}, {"score", best->score},
                                 {"box_xyxy", {best->x1, best->y1, best->x2, best->y2}},
                                 {"roi_xywh", {roi.start_x, roi.start_y, roi.crop_w, roi.crop_h}},
                                 {"image", "snapshot.jpg"}, {"roi", "snapshot-roi.jpg"}};
-                    snapshot_saved = true;
+                    if (event_due) {
+                        event_file = publish_event(output, image, roi, capture, frame, pass_frames - 1,
+                                                   fps, monotonic_seconds(after_detect), !snapshot_saved);
+                        ++event_count;
+                        last_event = after_detect;
+                    } else {
+                        save_device_jpeg(image, {0, 0, width, height}, output + "/snapshot.jpg");
+                        save_device_jpeg(image, roi, output + "/snapshot-roi.jpg");
+                    }
+                    if (!snapshot_saved) {
+                        snapshot = capture;
+                        snapshot_saved = true;
+                    }
                 }
             }
             const auto before_draw = Clock::now();
@@ -207,6 +282,7 @@ int main(int argc, char** argv) {
                            {"service_ms", ms(before_decode, after_write)},
                            {"schedule_lateness_ms", std::max(0.0, ms(due, before_decode))},
                            {"detections", list}};
+            if (!event_file.empty()) record["event_file"] = event_file;
             if (!snapshot.is_null()) {
                 record["snapshot"] = snapshot;
                 record["snapshot_ms"] = ms(after_detect, before_draw);
@@ -222,6 +298,7 @@ int main(int argc, char** argv) {
         std::ofstream summary(output + "/worker_summary.json");
         summary << json({{"frames_analyzed", frame}, {"frames_submitted", encode ? frame : 0},
                          {"mode", mode}, {"snapshot_class", snapshot_class}, {"snapshot_saved", snapshot_saved},
+                         {"event_interval_s", event_interval}, {"event_count", event_count},
                          {"image_path", image_path}, {"output_buffer", output_buffer},
                          {"score_gate", gate}, {"gate_merge_budget_kib", merge},
                          {"host_output_allocations", net.host_output_allocations},

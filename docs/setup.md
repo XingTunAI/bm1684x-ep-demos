@@ -99,7 +99,7 @@ test -d /userdata/sophon-demo/sample/YOLOv8_plus_det && \
 bash scripts/prepare.sh
 ```
 
-如果下载模型时中断，请查末尾列出的具体缺失文件。上游下载程序会跳过已存在的资源目录；重新运行本仓库的 prepare.sh 会单独补齐缺失或为空的视频、类别文件和默认 YOLOv8s 模型。
+下载中断后可用原命令重跑。脚本会校验默认 YOLOv8s 权重和类别文件，完整模式还校验官方视频。缺失或 SHA256 不符的文件在重新下载和校验成功后替换。[资源准备与离线复用](../data/README.md#官方资源)
 
 ## 更新已有仓库
 
@@ -232,7 +232,7 @@ test -d third_party/sophon-demo/sample/YOLO26 && \
 bash scripts/prepare.sh
 ```
 
-该脚本会安装基础构建工具，首次克隆官方 release 分支，并下载 YOLOv8 模型、类别文件和公开示例数据。它需要网络及系统包安装权限，不替代驱动和 SDK 安装。
+首次检出使用已验证的官方提交，并准备 YOLOv8 模型、类别文件和公开示例数据。缺少基础构建工具时需要系统包安装权限。驱动和 SDK 按上文单独安装。[固定版本和轻量模式](../data/README.md#官方资源)
 
 官方下载内容保持原样例目录：
 

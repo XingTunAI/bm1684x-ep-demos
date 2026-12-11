@@ -18,19 +18,20 @@ data/
 
 ## 官方资源
 
-官方提供视频、图片、类别文件和预编译模型，获取入口为 [YOLOv8 官方说明](https://github.com/sophgo/sophon-demo/tree/release/sample/YOLOv8_plus_det) 与 [YOLO26 官方说明](https://github.com/sophgo/sophon-demo/tree/release/sample/YOLO26)。实际下载由各样例的 [YOLOv8 download.sh](https://github.com/sophgo/sophon-demo/blob/release/sample/YOLOv8_plus_det/scripts/download.sh)、[YOLO26 download.sh](https://github.com/sophgo/sophon-demo/blob/release/sample/YOLO26/scripts/download.sh) 通过 `dfss` 完成。
-
-先按[环境准备](../docs/setup.md)准备官方仓库，再从本仓库根目录选择需要的样例。只用一种 YOLO 时选择对应命令；同时使用两种时分别准备各自的默认资源：
+从 EP 仓库根目录运行以下命令。首次取得 `sophon-demo` 时，准备脚本默认使用实测提交 `4ecbee3753df19ba93211934eff1f13e47553d44`。已有完整源码目录可以复用，脚本会打印实际提交或标记为导出的源码。
 
 ```bash
-# YOLOv8 视频、图片、类别和 BM1684X 模型
-bash third_party/sophon-demo/sample/YOLOv8_plus_det/scripts/download.sh --BM1684X
+# 随仓街景演示：核验素材，准备 YOLOv8s INT8 和类别表
+bash scripts/prepare.sh --showcase
 
-# YOLO26 视频、图片、类别和 BM1684X 模型
+# 需要官方视频和批量图片集时使用完整模式
+bash scripts/prepare.sh
+
+# YOLO26 资源按上游入口单独准备
 bash third_party/sophon-demo/sample/YOLO26/scripts/download.sh --BM1684X
 ```
 
-省略 `--BM1684X` 时只下载数据集，不下载模型。`scripts/prepare.sh` 是 YOLOv8 的完整准备辅助入口。官方资源保持原样例目录，不自动复制到 `data/`；下表中的 `<sample>` 为 `YOLOv8_plus_det` 或 `YOLO26`：
+YOLOv8 默认权重和类别表有固定 SHA256，完整模式也校验官方视频。脚本将下载内容暂存，验证成功后替换目标文件。默认下载失败可直接重跑。如果开发板访问 GitHub 不稳定，可以把已取得的官方源码放在 `third_party/sophon-demo` 后重跑；也可把 `SOPHON_DEMO_REPO` 设为本地 Git 镜像（例如 `file:///userdata/sophon-demo`），脚本仍按上述提交检出。默认模型不在 Git 中，获取缺少的模型仍需访问资源服务器或提供已下载且校验相符的文件。主动测试其他源码版本可设置 `SOPHON_DEMO_REF`；它只用于新检出。
 
 ```text
 third_party/sophon-demo/sample/<sample>/

@@ -48,6 +48,15 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(command[command.index('--snapshot-class') + 1], 'bus')
             self.assertEqual(command[command.index('--output-codec') + 1], 'hevc')
 
+    def test_repeated_snapshot_interval_needs_target_and_reaches_all_cards(self):
+        args = runner.arguments('yolov8', ['--devices', '0,1', '--snapshot-class', 'bus', '--event-interval', '2.5'])
+        for card in runner.build_plan(args)['cards']:
+            cmd = card['command']
+            self.assertEqual(cmd[cmd.index('--event-interval') + 1], '2.5')
+        for args in (['--event-interval', '1'], ['--event-interval', '0', '--snapshot-class', 'bus']):
+            with patch('sys.stderr', new_callable=io.StringIO), self.assertRaises(SystemExit):
+                runner.arguments('yolov8', args)
+
     def test_single_card_defaults(self):
         for family in ('yolov8', 'yolo26'):
             with self.subTest(family=family):

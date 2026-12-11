@@ -62,6 +62,7 @@ def arguments(model, argv=None):
     parser.set_defaults(model=model)
     if model == 'yolov8':
         parser.add_argument('--output-codec', choices=('h264', 'hevc'), default='h264', help='Codec for --mode encode (default: h264)')
+        parser.add_argument('--event-interval', type=finite_seconds, help='Minimum seconds between consecutive events for --snapshot-class')
         parser.add_argument('--snapshot-class', help='Save one full-frame JPEG and one crop for the first matching class per stream (score >= 0.5)')
         parser.add_argument('--mode', choices=('analysis', 'encode'), default='analysis',
                             help='Save detections only (analysis) or also write an annotated MP4 per stream (encode)')
@@ -82,6 +83,8 @@ def arguments(model, argv=None):
     parser.add_argument('--output', default='data/results/' + model, help='Parent directory for unique runs (default: data/results/' + model + ')')
     parser.add_argument('--dry-run', action='store_true', help='Print the plan without checking files, creating directories or starting processes')
     args = parser.parse_args(argv)
+    if model == 'yolov8' and args.event_interval is not None and not args.snapshot_class:
+        parser.error('--event-interval requires --snapshot-class')
     if model == 'yolov8' and args.output_codec == 'hevc' and args.mode != 'encode':
         parser.error('--output-codec hevc requires --mode encode')
     if not 1 <= args.streams <= 32:
@@ -152,6 +155,8 @@ def build_plan(args, run_id=None):
                 command.extend(['--output-codec', args.output_codec])
             if args.snapshot_class:
                 command.extend(['--snapshot-class', args.snapshot_class])
+            if args.event_interval is not None:
+                command.extend(['--event-interval', str(args.event_interval)])
         else:
             command = [str(executable), '--streams', str(args.streams), '--image-path', 'bgr',
                        '--pace-fps', '0', '--local-eof', 'loop'] + common

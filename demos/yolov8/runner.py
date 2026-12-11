@@ -24,6 +24,37 @@ bench = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bench)
 
 
+def verify_event_files(stream, frame_files, worker, a):
+    if worker['event_interval_s'] != a.event_interval or worker['event_count'] != len(frame_files):
+        raise ValueError('Worker periodic event count or interval disagrees with detection records')
+    directory = stream / 'events'
+    expected = [f'frame-{frame:012}.json' for frame, _ in frame_files]
+    if not directory.is_dir() or sorted(p.name for p in directory.glob('*.json')) != expected:
+        raise ValueError('Missing or extra published event metadata')
+    previous = None
+    for (frame, filename), name in zip(frame_files, expected):
+        if filename != 'events/' + name:
+            raise ValueError('Unexpected event file for frame ' + str(frame))
+        event = json.loads((directory / name).read_text(encoding='utf-8'))
+        if event['frame'] != frame or event['class'] != a.snapshot_class or not 0.5 <= event['score'] <= 1:
+            raise ValueError('Periodic event class, score or frame mismatch')
+        captured = event['captured_monotonic_s']
+        if not math.isfinite(captured) or (previous is not None and captured - previous + 1e-6 < a.event_interval):
+            raise ValueError('Invalid event timestamp or interval')
+        previous = captured
+        for field, suffix in [('image', '.jpg'), ('roi', '-roi.jpg')]:
+            if event[field] != Path(name).stem + suffix:
+                raise ValueError('Unexpected periodic JPEG filename')
+            with (directory / event[field]).open('rb') as jpeg:
+                if jpeg.read(2) != b'\xff\xd8':
+                    raise ValueError('Invalid event JPEG signature')
+                # JPU output can contain up to seven zero alignment bytes after EOI.
+                length = jpeg.seek(0, 2)
+                jpeg.seek(max(0, length - 9))
+                if not jpeg.read(9).rstrip(b'\x00').endswith(b'\xff\xd9'):
+                    raise ValueError('Incomplete event JPEG')
+
+
 def verify_outputs(directory, result, a):
     encode = getattr(a, 'mode', 'encode') == 'encode'
     verification = []
@@ -33,6 +64,7 @@ def verify_outputs(directory, result, a):
             worker = json.loads((stream / 'worker_summary.json').read_text())
             records = 0
             snapshots = []
+            event_files = []
             services, lateness = [], []
             stages = {key: [] for key in ('decode_ms', 'analysis_ms', 'image_bridge_ms',
                       'preprocess_ms', 'inference_ms', 'inference_submit_ms', 'inference_sync_ms', 'input_release_ms', 'postprocess_ms', 'output_allocation_ms', 'output_copy_ms', 'transfer_wait_ms', 'output_transfer_ms', 'cpu_postprocess_ms', 'draw_ms', 'encode_submit_ms')}
@@ -42,6 +74,8 @@ def verify_outputs(directory, result, a):
                     if row['frame'] != records:
                         raise ValueError('Missing or duplicate detection result frame')
                     records += 1
+                    if 'event_file' in row:
+                        event_files.append((row['frame'], row['event_file']))
                     if 'snapshot' in row:
                         snapshots.append((row['frame'], row['snapshot']))
                     if result.get('measure_start_monotonic', math.inf) <= row['completed_monotonic_s'] <= result.get('measure_end_monotonic', -math.inf):
@@ -85,6 +119,9 @@ def verify_outputs(directory, result, a):
                     elif path.exists():
                         raise ValueError('Unexpected snapshot file: ' + str(path))
                 entry['snapshot_frame'] = snapshots[0][0] if expected else None
+            if getattr(a, 'event_interval', None) is not None:
+                verify_event_files(stream, event_files, worker, a)
+                entry['event_count'] = len(event_files)
             if hasattr(a, 'output_buffer'):
                 entry['ok'] = entry['ok'] and worker.get('output_buffer') == a.output_buffer
                 if a.output_buffer == 'reuse':
@@ -129,6 +166,8 @@ def main(argv=None):
     parser.add_argument('--gate-merge-budget-kib', type=int, default=64)
     parser.add_argument('--transfer-slots', type=int, default=0, help='Experimental concurrent output transfers; 0 disables gate')
     parser.add_argument('--snapshot-class', help='Capture the first matching COCO class per stream at score >= 0.5')
+    parser.add_argument('--event-interval', type=float,
+                        help='Publish periodic event JSON and JPEG files with a positive minimum interval in seconds')
     parser.add_argument('--output-codec', choices=('h264', 'hevc'), default='h264')
     parser.add_argument('--bitrate', type=int, default=4000, help='Output kbps per stream')
     parser.add_argument('--mode', choices=('analysis', 'encode'), default='encode')
@@ -148,6 +187,9 @@ def main(argv=None):
     a.mode = extra.mode
     a.output_buffer = extra.output_buffer
     a.snapshot_class = extra.snapshot_class
+    a.event_interval = extra.event_interval
+    if a.event_interval is not None and (not math.isfinite(a.event_interval) or a.event_interval <= 0 or not a.snapshot_class):
+        parser.error('--event-interval requires --snapshot-class and a finite positive interval')
     a.output_codec = extra.output_codec
     if extra.output_codec != 'h264' and a.mode != 'encode':
         parser.error('--output-codec hevc requires --mode encode')
@@ -172,7 +214,7 @@ def main(argv=None):
                 f'--output={stream.resolve()}', f'--fps={fps}', f'--bitrate={extra.bitrate}',
                 f'--mode={a.mode}', f'--image_path={extra.image_path}', f'--output_buffer={extra.output_buffer}',
                 f'--score_gate={extra.score_gate}', f'--score_gate_model={extra.score_gate_model.resolve()}',
-                f'--gate_merge_budget_kib={extra.gate_merge_budget_kib}'] + (['--output_codec=hevc'] if a.output_codec == 'hevc' else []) + ([f'--snapshot_class={extra.snapshot_class}'] if extra.snapshot_class else []) + ([
+                f'--gate_merge_budget_kib={extra.gate_merge_budget_kib}'] + (['--output_codec=hevc'] if a.output_codec == 'hevc' else []) + ([f'--snapshot_class={extra.snapshot_class}'] if extra.snapshot_class else []) + ([f'--event_interval={a.event_interval}'] if a.event_interval is not None else []) + ([
                 '--transfer_lock=' + str((stream.parent / ('transfer_%02d.lock' % (int(stream.name.rsplit('_', 1)[1]) % extra.transfer_slots))).resolve())
                 ] if extra.transfer_slots else [])
     if a.dry_run:
